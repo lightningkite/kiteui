@@ -15,20 +15,21 @@ import com.lightningkite.kiteui.views.extensionIgnoreInteraction
 import com.lightningkite.kiteui.views.informParentOfSizeChange
 import com.lightningkite.kiteui.views.produceExactlyOneElement
 import com.lightningkite.kiteui.views.produceAtMostOneView
+import com.lightningkite.kiteui.views.withChildContext
 import com.lightningkite.kiteui.views.withoutAnimation
 
 
 @OptIn(ExperimentalKiteUi::class)
-actual class SwapView actual constructor(context: ElementContext): NativeContainerElement(context) {
+public actual class SwapView actual constructor(context: ElementContext): NativeContainerElement(context) {
     actual override val underlyingNativeElement: SwapView get() = this
-    override val native = FrameLayout()
+    override val native: FrameLayout = FrameLayout()
     private var currentView: Element? = null
 
     init {
         native.clipsToBounds = true
     }
 
-    actual fun swap(transition: ScreenTransition, createNewView: ViewWriter.() -> Unit): Unit {
+    public actual fun swap(transition: ScreenTransition, createNewView: ViewWriter.() -> Unit): Unit {
         native.hidden = false
         currentView?.let { oldView ->
             oldView.animateOut(transition) {
@@ -41,7 +42,7 @@ actual class SwapView actual constructor(context: ElementContext): NativeContain
 
         var newView: Element? = null
         withoutAnimation {
-            newView = produceAtMostOneView { createNewView() }
+            newView = produceAtMostOneView { withChildContext().createNewView() }
             println("Swapping to $newView")
             currentView = newView
         }

@@ -2,21 +2,16 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## 🚧 Active Migration - View-Split Branch
+## View architecture (RView → Element split, completed)
 
-**IMPORTANT**: The `view-split` branch contains an ongoing architectural refactoring. The codebase is currently **BROKEN** during migration.
+The RView → Element/NativeElement refactoring has **landed**; the codebase builds. `RView` no
+longer exists. See [MIGRATION.md](MIGRATION.md) for the rationale and historical migration notes.
 
-**See [MIGRATION.md](MIGRATION.md) for complete details** including:
-- What's changing: RView → Element/NativeElement split
-- Why: Type-enforced modifier ordering and better separation of concerns
-- How to migrate code
-- Current implementation status
-
-**Key changes:**
-- `RView` → `Element` (interface) + `NativeElement` (platform implementation)
-- `RContext` → `ElementContext`
-- `ViewWriter` → `ElementWriter` with compile-time modifier ordering enforcement
-- Modifier order now enforced by type system: `alignment → weight → shownWhen → sizing → theme → scrolling → element`
+**The model in effect:**
+- `Element` (interface) + `NativeElement` (platform implementation) replace the old `RView`
+- `ElementContext` replaces `RContext`
+- `ElementWriter` replaces `ViewWriter` and enforces modifier ordering at compile time
+- Modifier order enforced by the type system: `alignment → weight → shownWhen → sizing → theme → scrolling → element`
 
 ## Project Overview
 
@@ -42,6 +37,7 @@ This is a multi-module Gradle project:
     - `reactive/` - Reactive state management
     - `models/` - Theme, styling, and data models
 - **example-app/** - Demo application showcasing KiteUI features
+- **example-app-android/** - Android application shell that packages example-app into an APK (AGP 9 no longer allows `com.android.application` in a KMP module)
 - **gradle-plugin/** - Gradle plugin for KiteUI projects
 - **buildSrc/** - Build configuration utilities
 
@@ -62,14 +58,14 @@ This is a multi-module Gradle project:
 
 ### Testing
 
-See **[docs/RUNNING_TESTS.md](docs/RUNNING_TESTS.md)** for the full guide including prerequisites, gotchas, and how to write tests.
+See **[docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md)** for the full guide including prerequisites, gotchas, and how to write tests.
 
 ```bash
 # Fastest — no external tools needed
 ./gradlew :example-app:jvmSsrTest
 
 # Android (Robolectric, no device needed)
-./gradlew :example-app:testDebugUnitTest
+./gradlew :example-app:testAndroidHostTest
 
 # iOS (requires running Simulator)
 ./gradlew :example-app:iosSimulatorArm64Test
@@ -82,7 +78,7 @@ See **[docs/RUNNING_TESTS.md](docs/RUNNING_TESTS.md)** for the full guide includ
 
 # Filter to a specific test class (JVM SSR and Android only)
 ./gradlew :example-app:jvmSsrTest --tests "*.MyTestClass"
-./gradlew :example-app:testDebugUnitTest --tests "*.MyTestClass"
+./gradlew :example-app:testAndroidHostTest --tests "*.MyTestClass"
 ```
 
 Substitute `:library:` for `:example-app:` to run library tests instead.
@@ -91,19 +87,19 @@ Substitute `:library:` for `:example-app:` to run library tests instead.
 ```bash
 # Run JS/Web version with Vite (development)
 # IMPORTANT: Always use Gradle tasks to run the dev server, NOT manual HTTP servers
-./gradlew :example-app:viteRun
+./gradlew :example-app:jsViteDev
 
 # Run JS/Web version (production build)
 # Use run configuration: "ExampleJSRun prod"
 
 # Run Android version
-# Use Android run configuration: "example-app"
+# Use Android run configuration: "example-app-android"
 
-# Run JVM version
-./gradlew :example-app:jvmRun
+# Run JVM/SSR version
+./gradlew :example-app:ssrServerRun
 ```
 
-**Note for Claude:** When testing JS/Web changes, always use `./gradlew :example-app:viteRun` to start the dev server. Do NOT use Python HTTP servers or other manual servers - they don't handle SPA routing correctly.
+**Note for Claude:** When testing JS/Web changes, always use `./gradlew :example-app:jsViteDev` to start the dev server. Do NOT use Python HTTP servers or other manual servers - they don't handle SPA routing correctly.
 
 ### Publishing
 ```bash
@@ -120,7 +116,7 @@ Pages implement the `Page` interface and are annotated with `@Routable`:
 ```kotlin
 @Routable("your/path")
 object YourPage : Page {
-    override fun ViewWriter.render(): Unit = run {
+    override fun ElementWriter.CanAddTheme.render(): Unit = run {
         // UI code
     }
 }
@@ -130,13 +126,13 @@ For pages with parameters:
 ```kotlin
 @Routable("items/{id}")
 class ItemDetailPage(val id: String) : Page {
-    override fun ViewWriter.render(): Unit = run {
+    override fun ElementWriter.CanAddTheme.render(): Unit = run {
         // Access id parameter
     }
 }
 ```
 
-Navigate using `pageNavigator.navigate(SomePage)` or use `link` components.
+Navigate using `context.pageNavigator.navigate(SomePage)` or use `link` components.
 
 ### ViewWriter and Component Creation
 
@@ -155,10 +151,10 @@ Common containers: `row`, `col`, `frame`, `rowCollapsingToColumn`
 
 ### Modifiers
 
-Modifiers are applied with the `-` operator. Order matters: Position > Visibility > Scroll > Theme
+Modifiers are applied via dot-chaining on the writer. The type system enforces canonical order: alignment → weight → shownWhen → sizing → theme → scrolling → element.
 
 ```kotlin
-centered - scrolling - card - col {
+centered.card.scrolling.col {
     // content
 }
 ```
@@ -173,9 +169,9 @@ Common modifiers:
 
 KiteUI uses fine-grained reactivity, not recomposition:
 
-**Property** - Basic reactive container:
+**Signal** - Basic reactive container:
 ```kotlin
-val email = Property("")
+val email = Signal("")
 textInput { content bind email }
 ```
 
@@ -186,21 +182,21 @@ text {
 }
 ```
 
-**shared** - Cached computed value:
+**remember** - Cached computed value:
 ```kotlin
-val fullName = shared { "${firstName()} ${lastName()}" }
+val fullName = remember { "${firstName()} ${lastName()}" }
 ```
 
-**LazyProperty** - Computed value that can be overridden:
+**MutableRemember** - Computed value that can be overridden:
 ```kotlin
-val calculated = LazyProperty { base() * multiplier() }
+val calculated = MutableRemember { base() * multiplier() }
 calculated.value = 100.0  // Override
 calculated.reset()        // Back to calculation
 ```
 
-**LateInitProperty** - For values not available at declaration:
+**LateInitSignal** - For values not available at declaration:
 ```kotlin
-val userData = LateInitProperty<UserData>()
+val userData = LateInitSignal<UserData>()
 // Components show loading until value is set
 userData.value = fetchedData
 ```
@@ -210,8 +206,8 @@ userData.value = fetchedData
 Apply semantic themes via modifiers. Switching themes creates backgrounds/cards. Switching to the same theme does NOT create a card (use explicit `card` modifier).
 
 ```kotlin
-important - button { text("Important") }
-card - col { /* content */ }
+important.button { text("Important") }
+card.col { /* content */ }
 ```
 
 Theme switches should typically be applied to containers (`col`, `row`, `frame`, `button`), not individual elements.
@@ -225,28 +221,24 @@ Theme switches should typically be applied to containers (`col`, `row`, `frame`,
 
 ## Key Files to Reference
 
-- **[MIGRATION.md](MIGRATION.md)** - 🚧 View-split branch migration guide (active refactoring)
+- **[MIGRATION.md](MIGRATION.md)** - RView → Element split rationale and historical migration notes
 - **GoodKiteuiCode.md** - Best practices for creating pages and components
 - **ThemeRules.md** - Rules for semantic theming behavior
 - **example-app/src/commonMain/kotlin/com/lightningkite/mppexampleapp/docs/CheatSheet.kt** - Comprehensive examples of all components and modifiers
 - **library/src/commonMain/kotlin/com/lightningkite/kiteui/navigation/Page.kt** - Page interface
-- **library/src/commonMain/kotlin/com/lightningkite/kiteui/views/ElementWriter.kt** - Core ElementWriter interface (view-split) / ViewWriter (version-7)
-- **library/src/commonMain/kotlin/com/lightningkite/kiteui/views/Element.kt** - Core Element interface (view-split only)
+- **library/src/commonMain/kotlin/com/lightningkite/kiteui/views/ElementWriter.kt** - Core ElementWriter interface
+- **library/src/commonMain/kotlin/com/lightningkite/kiteui/views/Element.kt** - Core Element interface
 
 ## Platform Targets
 
 - **Android** - Min SDK varies, uses native Android views
-- **iOS** - Deployment target 14.0, uses CocoaPods
+- **iOS** - Deployment target 14.0, native dependencies via SwiftPM import (`swiftPMDependencies`)
 - **JVM** - Desktop/server support
 - **JS** - Web target with Vite bundling
 
 ## Current Branch Strategy
 
-- `version-7` - Main development branch (use for PRs)
-- `version-6` - Previous major version
-- `view-split` - **ACTIVE MIGRATION BRANCH** (currently BROKEN) - Major architectural refactoring. See [MIGRATION.md](MIGRATION.md) for details.
-
-When working on this branch, expect:
-- Compilation errors in migrated but incomplete areas
-- Missing implementations for some platforms
-- Commits marked "BROKEN" are normal during migration
+- `version-8-*` - Current development line (where the RView → Element split landed)
+- `version-6` - Previous major version; current base for PRs
+- The `view-split` migration is complete and merged — the codebase builds. See [MIGRATION.md](MIGRATION.md)
+  for the historical record.

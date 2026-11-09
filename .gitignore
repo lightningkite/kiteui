@@ -2,6 +2,7 @@ Pods
 .gradle
 .idea
 .kotlin
+.kotlin-locks
 build
 *.xcworkspace
 *.hprof
@@ -19,7 +20,6 @@ LocalTest.kt
 LocalTelemetryConfig.kt
 TelemetryExportTest.kt
 xcuserdata
-library.podspec
 local
 .kbuild
 /.claude/settings.local.json
@@ -29,3 +29,4 @@ screenshot-*.png
 .fork/
 .env
 tmp
+secrets.properties

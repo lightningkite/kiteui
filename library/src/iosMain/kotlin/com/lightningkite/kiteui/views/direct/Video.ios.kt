@@ -39,21 +39,21 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 
 
-actual class RawVideoView actual constructor(
+public actual class RawVideoView actual constructor(
     context: ElementContext,
-    actual val source: VideoSource,
-    actual val description: String,
-    actual val scaleType: ImageScaleType,
-    actual val preloadHint: PreloadHint,
+    public actual val source: VideoSource,
+    public actual val description: String,
+    public actual val scaleType: ImageScaleType,
+    public actual val preloadHint: PreloadHint,
 ) : NativeElement(context) {
 
     // Delegate is a regular class (not inner) to avoid retain cycle
-    class IosDelegate: NSObject(), AVPlayerViewControllerDelegateProtocol {
+    public class IosDelegate: NSObject(), AVPlayerViewControllerDelegateProtocol {
         // Empty delegate - no weak reference needed as it doesn't capture owner
     }
-    val ios = IosDelegate()
+    public val ios: IosDelegate = IosDelegate()
 
-    val controller = AVPlayerViewController().apply {
+    public val controller: AVPlayerViewController = AVPlayerViewController().apply {
         delegate = ios
 
         // Most UIViews use UIViewAutoresizingNone by default, but AVPlayerViewController does not and causes
@@ -64,10 +64,10 @@ actual class RawVideoView actual constructor(
         // set by the KiteUI theme
         view.backgroundColor = UIColor.colorWithWhite(0.0, 0.0)
     }
-    override val native = controller.view
+    override val native: UIView = controller.view
 
         private val _state = RawReactive<Unit>()
-        actual val state: Reactive<Unit> = _state
+        public actual val state: Reactive<Unit> = _state
 
     private val _playing = Signal(false)
     private val _volume = Signal(0f)
@@ -99,52 +99,68 @@ actual class RawVideoView actual constructor(
             updateSourceDurationFromPlayer(controller.player)
             value?.let { player ->
                 val weakPlayer = WeakReference(player)
+                val weakSelf = WeakReference(this)
+
                 playerRateObservationClose = player.observe("rate") {
+                    val self = weakSelf.get() ?: return@observe
                     val player = weakPlayer.get() ?: return@observe
+
                     val value = player.rate > 0f
-                    if (shouldPlay && !value) _completedPlay.invokeAll()
-                    if (!value && loop && shouldPlay) {
-                        controller.player?.seekToTime(CMTimeMake(0.toLong(), 1000))
-                        controller.player?.play()
-                        if (!_playing.value) _playing.value = true
+
+                    if (self.shouldPlay && !value) {
+                        self._completedPlay.invokeAll()
+                    }
+
+                    if (!value && self.loop && self.shouldPlay) {
+                        self.controller.player?.seekToTime(CMTimeMake(0, 1000))
+                        self.controller.player?.play()
+                        if (!self._playing.value) self._playing.value = true
                     } else {
-                        if (_playing.value != value) _playing.value = value
+                        if (self._playing.value != value) {
+                            self._playing.value = value
+                        }
+
                         if (player.rate > 0f) {
-                            animationFrameRateClose = AppState.animationFrame.addListener {
-                                _time.value = CMTimeGetSeconds(player.currentTime()).seconds
+                            self.animationFrameRateClose = AppState.animationFrame.addListener {
+                                val s = weakSelf.get() ?: return@addListener
+                                val p = weakPlayer.get() ?: return@addListener
+                                s._time.value = CMTimeGetSeconds(p.currentTime()).seconds
                             }
                         } else {
-                            animationFrameRateClose?.invoke()
-                            animationFrameRateClose = null
+                            self.animationFrameRateClose?.invoke()
+                            self.animationFrameRateClose = null
                         }
                     }
                 }
+
                 volumeObservationClose = player.observe("volume") {
+                    val self = weakSelf.get() ?: return@observe
                     val player = weakPlayer.get() ?: return@observe
-                    val value = player.volume
-                    _volume.value = value
+
+                    self._volume.value = player.volume
                 }
+
                 playerStatusObservationClose = player.observe("status") {
+                    val self = weakSelf.get() ?: return@observe
                     val p = weakPlayer.get() ?: return@observe
+
                     when (p.status) {
                         AVPlayerStatusReadyToPlay -> {
-                            _state.state = ReactiveState(Unit)
-                            // Duration becomes available when ready
-                            updateSourceDurationFromPlayer(p)
+                            self._state.state = ReactiveState(Unit)
+                            self.updateSourceDurationFromPlayer(p)
                         }
                         AVPlayerStatusFailed -> {
                             val message = p.error?.localizedDescription ?: "Video failed to load"
-                            _state.state = ReactiveState.exception(Exception(message))
+                            self._state.state = ReactiveState.exception(Exception(message))
                         }
                         else -> {}
                     }
                 }
-//                endObservationClose =
             }
         }
 
     
-    val playerCallbackHolder: AVAssetResourceLoaderDelegateProtocol = object: NSObject(), AVAssetResourceLoaderDelegateProtocol {
+    public val playerCallbackHolder: AVAssetResourceLoaderDelegateProtocol = object: NSObject(), AVAssetResourceLoaderDelegateProtocol {
         @ObjCAction
         fun playerItemDidReachEnd(notification: NSNotification?) {
             if (player?.rate == 0f) {
@@ -207,6 +223,9 @@ actual class RawVideoView actual constructor(
 
         // Clean up observers and resources when view is removed
         onRemove {
+            controller.player?.pause()
+            controller.player?.replaceCurrentItemWithPlayerItem(null)
+
             NSNotificationCenter.defaultCenter.removeObserver(playerCallbackHolder)
             playerRateObservationClose?.invoke()
             volumeObservationClose?.invoke()
@@ -214,6 +233,7 @@ actual class RawVideoView actual constructor(
             playerStatusObservationClose?.invoke()
             animationFrameRateClose?.invoke()
             controller.player = null
+            println("AFTER REMOVE: player = ${controller.player}")
         }
         launch {
             println("AVPlayerStatusUnknown: $AVPlayerStatusUnknown")
@@ -304,20 +324,20 @@ actual class RawVideoView actual constructor(
         _sourceDuration.value = if (secs.isFinite()) secs else null
     }
 
-    actual val time: MutableReactive<Double>
+    public actual val time: MutableReactive<Double>
         get() = _time
             .lens({it.toDouble(DurationUnit.SECONDS)}, {it.seconds})
             .withWrite {
                 controller.player?.seekToTime(CMTimeMake((it * 1000.0).toLong(), 1000))
             }
 
-    actual val currentTime: MutableReactive<Duration>
+    public actual val currentTime: MutableReactive<Duration>
         get() = _time
             .withWrite {
                 controller.player?.seekToTime(CMTimeMake(it.inWholeMilliseconds, 1000))
             }
 
-    actual val playing: MutableReactive<Boolean>
+    public actual val playing: MutableReactive<Boolean>
         get() = _playing
             .withWrite {
                 shouldPlay = it
@@ -327,23 +347,23 @@ actual class RawVideoView actual constructor(
                     controller.player?.pause()
             }
 
-    actual val volume: MutableReactive<Float>
+    public actual val volume: MutableReactive<Float>
         get() = _volume
             .withWrite {
                 controller.player?.volume = it
             }
 
-    actual val sourceDuration: Reactive<Double?>
+    public actual val sourceDuration: Reactive<Double?>
         get() = _sourceDuration
 
-    actual var showControls: Boolean
+    public actual var showControls: Boolean
         get() = controller.showsPlaybackControls
         set(value) {
             controller.showsPlaybackControls = value
             controller.updatesNowPlayingInfoCenter = value
         }
-    actual var loop: Boolean = false
+    public actual var loop: Boolean = false
     private val _completedPlay = BasicListenable()
-    actual val completedPlay: Listenable get() = _completedPlay
-    actual val seekableTimeRanges: List<ClosedFloatingPointRange<Double>> = listOf()
+    public actual val completedPlay: Listenable get() = _completedPlay
+    public actual val seekableTimeRanges: List<ClosedFloatingPointRange<Double>> = listOf()
 }

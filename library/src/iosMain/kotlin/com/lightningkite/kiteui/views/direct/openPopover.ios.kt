@@ -4,13 +4,14 @@ import com.lightningkite.kiteui.models.*
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.l2.overlayFrame
 
-actual fun Element.openPopover(
+public actual fun Element.openPopover(
     preferredDirection: PopoverPreferredDirection,
+    anchor: Element?,
     createMenu: Frame.() -> Unit
 ) {
     var willRemove: Element? = null
-    val f= overlayFrame!!
-    f.popoverWriter {
+    val f = overlayFrame
+    popoverWriter(f) {
         willRemove?.let { f.removeChild(it) }
         willRemove = null
     }.run {
@@ -31,9 +32,9 @@ actual fun Element.openPopover(
                     )
                 ).withBack
             }
-            native.anchor = preferredDirection to this@openPopover.native
+            native.anchor = preferredDirection to (anchor ?: this@openPopover).native
             onClick {
-                context.closePopovers()
+                context.currentPopover?.close()
             }
             themed(PopoverSemantic).frame {
                 createMenu()

@@ -2,7 +2,8 @@ import com.lightningkite.deployhelpers.*
 
 plugins {
     `java-gradle-plugin`
-    `kotlin-dsl`
+    kotlin("jvm")
+    alias(libs.plugins.kotlin.plugin.samWithReceiver)
     signing
     alias(libs.plugins.vannitechPublishing)
     alias(libs.plugins.dokka)
@@ -17,11 +18,16 @@ gradlePlugin {
     }
 }
 
+// Claude: kotlin-dsl would do this for us; Gradle's Action lambdas use `this` as the receiver.
+samWithReceiver {
+    annotation("org.gradle.api.HasImplicitReceiver")
+}
 repositories {
     mavenCentral()
 }
 dependencies {
     implementation(libs.kotlin.gradle.plugin.api)
+    compileOnly(gradleKotlinDsl())
     implementation(libs.fontbox)
     testImplementation(libs.junit)
 }
@@ -30,12 +36,12 @@ tasks.validatePlugins {
 }
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile> {
     compilerOptions {
-        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_1)
-        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_1)
+        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2)
+        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2)
     }
 }
 
-tasks.create("publishLocally", Copy::class.java) {
+tasks.register("publishLocally", Copy::class.java) {
     from(file("src/main/kotlin/KiteUiPlugin.kt"))
     into(rootProject.file("buildSrc/src/main/kotlin"))
 }

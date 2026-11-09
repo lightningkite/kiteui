@@ -7,6 +7,7 @@ import com.lightningkite.kiteui.views.ViewWriter
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.l2.RecyclerViewPlacerVerticalGrid
 import com.lightningkite.kiteui.views.l2.children
+import com.lightningkite.kiteui.views.l2.Recycler2
 import com.lightningkite.reactive.core.*
 
 @Routable("docs/recyclerView")
@@ -93,7 +94,7 @@ object RecyclerViewPage : DocPage {
             h2("Scrolling to a Specific Item")
             text("You can programmatically scroll to a specific item in the recyclerView:")
             example("""
-                var recyclerView: RecyclerView? = null
+                var recyclerView: Recycler2? = null
                 col {
                     button {
                         text("Scroll to Item 10")
@@ -102,15 +103,15 @@ object RecyclerViewPage : DocPage {
                     expanding.recyclerView {
                         recyclerView = this
                         children(
-                            items = remember { (1..100).toList() },
+                            items = remember { (1..20).toList() },
                             id = { it }
-                        ) { value ->
+                        ) { _ ->
                             card.text("Item")
                         }
                     }
                 }
             """.trimIndent()) {
-                var recyclerView: RecyclerView? = null
+                var recyclerView: Recycler2? = null
                 col {
                     button {
                         text("Scroll to Item 10")
@@ -243,19 +244,19 @@ object RecyclerViewPage : DocPage {
                     // Using expanding modifier
                     expanding.recyclerView {
                         children(
-                            items = remember { (1..100).toList() },
+                            items = remember { (1..20).toList() },
                             id = { it }
-                        ) { value ->
+                        ) { _ ->
                             card.text("Item")
                         }
                     }
 
                     // Using size constraints
-                    sizedBox(SizeConstraints(height = 20.rem)).recyclerView {
+                    sizedBox(SizeConstraints(height = 10.rem)).recyclerView {
                         children(
-                            items = remember { (1..100).toList() },
+                            items = remember { (1..20).toList() },
                             id = { it }
-                        ) { value ->
+                        ) { _ ->
                             card.text("Item")
                         }
                     }

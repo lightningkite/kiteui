@@ -1,23 +1,25 @@
 @file:OptIn(InternalKiteUi::class, ExperimentalKiteUi::class)
+@file:MustUseReturnValues
 
 package com.lightningkite.kiteui.views.direct
 
 
 import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.InternalKiteUi
+import com.lightningkite.kiteui.OverrideOnly
 import com.lightningkite.kiteui.models.*
 import com.lightningkite.kiteui.reactive.Action
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.beforeSetup
 import com.lightningkite.reactive.context.*
 
-@ViewModifierDsl3
-actual fun ElementWriter.hintPopover(
+public actual fun ElementWriter.hintPopover(
     preferredDirection: PopoverPreferredDirection,
     setup: ViewWriter.() -> Unit
 ): ElementWriter = beforeSetup {
     val floating = FloatingInfoHolder(this)
     floating.menuGenerator = setup
+    floating.popoverRole = "tooltip"
     floating.preferredDirection = preferredDirection
     native.addEventListener("contextmenu") {
         floating.open()
@@ -30,13 +32,11 @@ actual fun ElementWriter.hintPopover(
     }
 }
 
-@ViewModifierDsl3
-actual fun ElementWriter.textPopover(message: String): ElementWriter = hintPopover {
+public actual fun ElementWriter.textPopover(message: String): ElementWriter = hintPopover {
     themed(PopoverSemantic).text(message)
 }
 
-@ViewModifierDsl3
-actual fun ElementWriter.CanAddWeight.weight(amount: Float): ElementWriter.CanAddShownWhen {
+public actual fun ElementWriter.CanAddWeight.weight(amount: Float): ElementWriter.CanAddListElementModifier {
     return beforeSetup {
         native.style.flexGrow = "$amount"
         native.style.flexShrink = "$amount"
@@ -46,8 +46,7 @@ actual fun ElementWriter.CanAddWeight.weight(amount: Float): ElementWriter.CanAd
 }
 
 // by Claude - wrapper pattern for animation-aware weight changes
-@ViewModifierDsl3
-actual fun ElementWriter.CanAddWeight.dynamicWeight(amount: ReactiveContext.() -> Float): ElementWriter.CanAddShownWhen {
+public actual fun ElementWriter.CanAddWeight.dynamicWeight(amount: ReactiveContext.() -> Float): ElementWriter.CanAddListElementModifier {
     return lazyInjectModifierWriter {
         object : NativeContainerElement(context) {
             init {
@@ -80,8 +79,7 @@ actual fun ElementWriter.CanAddWeight.dynamicWeight(amount: ReactiveContext.() -
     }
 }
 
-@ViewModifierDsl3
-actual fun ElementWriter.CanAddAlignment.align(horizontal: Align, vertical: Align): ElementWriter.CanAddWeight =
+public actual fun ElementWriter.CanAddAlignment.align(horizontal: Align, vertical: Align): ElementWriter.CanAddWeight =
     beforeSetup { // Use parent's default alignment if not explicitly set (Align.Stretch means not set)
         native.classes.add("h${horizontal}")
         native.desiredHorizontalGravity = horizontal
@@ -89,12 +87,10 @@ actual fun ElementWriter.CanAddAlignment.align(horizontal: Align, vertical: Alig
         native.desiredVerticalGravity = vertical
     }
 
-@ViewModifierDsl3
-actual inline fun ElementWriter.CanAddScrolling.__scrollsUncontracted(vertical: Boolean, horizontal: Boolean, crossinline setup: ScrollingBehaviors.() -> Unit): ElementWriter =
+public actual inline fun ElementWriter.CanAddScrolling.__scrollsUncontracted(vertical: Boolean, horizontal: Boolean, crossinline setup: ScrollingBehaviors.() -> Unit): ElementWriter =
     beforeSetup { setup(ScrollingBehaviorImpl(this, horizontal = horizontal, vertical = vertical)) }
 
-@ViewModifierDsl3
-actual inline fun ElementWriter.CanAddScrolling.__scrollsWithRefreshUncontracted(
+public actual inline fun ElementWriter.CanAddScrolling.__scrollsWithRefreshUncontracted(
     vertical: Boolean,
     horizontal: Boolean,
     refreshAction: Action,
@@ -109,8 +105,7 @@ actual inline fun ElementWriter.CanAddScrolling.__scrollsWithRefreshUncontracted
         }
     }
 
-@ViewModifierDsl3
-actual fun ElementWriter.CanAddSizing.sizedBox(constraints: SizeConstraints): ElementWriter.CanAddTheme =
+public actual fun ElementWriter.CanAddSizing.sizedBox(constraints: SizeConstraints): ElementWriter.CanAddTheme =
     beforeSetup {
         if (constraints.minHeight == null) native.style.minHeight = null
         else native.style.minHeight = constraints.minHeight.value.toString()
@@ -137,8 +132,7 @@ actual fun ElementWriter.CanAddSizing.sizedBox(constraints: SizeConstraints): El
         else native.style.height = constraints.height.value.toString()
     }
 
-@ViewModifierDsl3
-actual fun ElementWriter.CanAddSizing.dynamicSizeConstraints(constraints: ReactiveContext.() -> SizeConstraints): ElementWriter.CanAddTheme =
+public actual fun ElementWriter.CanAddSizing.dynamicSizeConstraints(constraints: ReactiveContext.() -> SizeConstraints): ElementWriter.CanAddTheme =
     beforeSetup {
         reactive {
             val constraints = constraints()
@@ -187,15 +181,20 @@ actual fun ElementWriter.CanAddSizing.dynamicSizeConstraints(constraints: Reacti
 //        }
 //    }
 
-@ViewModifierDsl3
-actual fun ElementWriter.CanAddShownWhen.shownWhen(default: Boolean, transition: ScreenTransition, condition: ReactiveContext.() -> Boolean): ElementWriter.CanAddSizing {
+public actual fun ElementWriter.CanAddShownWhen.shownWhen(default: Boolean, transition: ScreenTransition, condition: ReactiveContext.() -> Boolean): ElementWriter.CanAddSizing {
     return lazyInjectModifierWriter {
         object : NativeContainerElement(context) {
             init {
                 native.tag = "div"
                 native.classes.add("noInteraction")
                 native.classes.add("kiteui-stack")
-                native.attributes.hidden = !default
+                // Drive visibility through the `shown` property (not the raw `hidden` attribute) so it
+                // stays in sync with what the property reports. The property setter still writes the
+                // `hidden` attribute, but ALSO updates the backing field the AI test driver filters on
+                // (driverFind/snapshot exclude views via `shown && visible`). Writing the attribute
+                // directly left `shown == true` on a hidden branch, so hidden content — and its inactive
+                // reactive children — leaked into the driver's view.
+                shown = default
                 var currentState = default
 
                 reactive {
@@ -212,7 +211,7 @@ actual fun ElementWriter.CanAddShownWhen.shownWhen(default: Boolean, transition:
                     } else {
                         val c = condition()
                         if (c != currentState) {
-                            native.attributes.hidden = !c
+                            shown = c
                         }
                         currentState = c
                     }
@@ -241,3 +240,86 @@ internal expect fun ContainerElement.nativeAnimateWeight(fromWeight: Float, toWe
 
 @PublishedApi
 internal expect fun Element.nativeSetupPullToRefresh(refreshAction: Action)
+
+private class ApplyTag(
+    val tag: String,
+    val wraps: ElementWriter,
+) : ViewWriter, ElementWriter by wraps {
+
+    var wrapperElement: NativeContainerElement? = null
+
+    @OverrideOnly
+    override fun willAddChild(element: Element) {
+        if (element.native.tag == "span" || element.native.tag == "div") {
+            wrapperElement = null
+            element.native.tag = tag
+            wraps.willAddChild(element)
+        } else {
+            val we: NativeContainerElement = PassthroughContainer(wraps.context)
+            we.native.tag = tag
+            wraps.willAddChild(we)
+            we.willAddChild(element)
+            wrapperElement = we
+        }
+    }
+
+    @OverrideOnly
+    override fun addChild(element: Element) {
+        wrapperElement?.let {
+            it.addChild(element)
+            it.onStartup()
+            wraps.addChild(it)
+        } ?: wraps.addChild(element)
+    }
+}
+
+/**
+ * Invisible wrapper that exists only to carry a semantic HTML tag (e.g. `<h1>`, `<nav>`) around an
+ * element whose own tag cannot be rewritten. It must be layout-transparent: the single child must
+ * fill it so that weight/stretch applied by the parent (which lands on this wrapper) flows through
+ * to the content.
+ *
+ * It always holds exactly one child, and — because the modifier order forces alignment/weight/sizing
+ * onto the wrapper rather than the child — that child always wants to fill the wrapper. So instead of
+ * the general stack machinery ([Frame.internalAddChildStack], built for overlapping children) we use
+ * the cheapest layout that fills both axes: a flex box whose single child grows along the main axis
+ * (width) and stretches along the cross axis (height) via flex's default `align-items: stretch`.
+ * `display: contents` is unusable here: with no box, the parent's layout analysis would have nothing
+ * to act on.
+ */
+internal class PassthroughContainer(context: ElementContext): NativeContainerElement(context) {
+    init {
+        native.tag = "div"
+        native.style.display = "flex"
+    }
+
+    override fun nativeAddChild(index: Int, element: Element) {
+        // Purely a semantic label, so don't introduce a new theme/card boundary.
+        element.underlyingNativeElement.themeBase = GetBaseTheme.fromParentNonCascading
+        super.nativeAddChild(index, element)
+        // Fill the main axis; the cross axis fills automatically via flex's default align-items: stretch.
+        element.underlyingNativeElement.native.style.flexGrow = "1"
+    }
+}
+
+public actual fun ElementWriter.CanAddTheme.asHeading(level: Int): ElementWriter.CanAddTheme = ApplyTag("h${level.coerceIn(1, 6)}", this)
+public actual val ElementWriter.CanAddTheme.asMain: ElementWriter.CanAddTheme get() = ApplyTag("main", this)
+public actual val ElementWriter.CanAddTheme.asNavigation: ElementWriter.CanAddTheme get() = ApplyTag("nav", this)
+public actual val ElementWriter.CanAddTheme.asBanner: ElementWriter.CanAddTheme get() = ApplyTag("header", this)
+public actual val ElementWriter.CanAddTheme.asContentInfo: ElementWriter.CanAddTheme get() = ApplyTag("footer", this)
+public actual val ElementWriter.CanAddTheme.asComplementary: ElementWriter.CanAddTheme get() = ApplyTag("aside", this)
+public actual val ElementWriter.CanAddTheme.asSearch: ElementWriter.CanAddTheme get() = ApplyTag("search", this)
+public actual val ElementWriter.CanAddTheme.asPresentation: ElementWriter.CanAddTheme get() =
+    beforeSetup { native.setAttribute("aria-hidden", "true") }
+public actual val ElementWriter.CanAddTheme.asList: ElementWriter.CanAddTheme get() = ApplyTag("ul", this)
+public actual val ElementWriter.CanAddListElementModifier.asListItem: ElementWriter.CanAddListElementModifier get() = ApplyTag("li", this)
+
+internal actual fun ContainerElement.setupAsListContainer() {
+    if (native.tag == "div" || native.tag == "span") native.tag = "ul"
+}
+
+public actual fun ElementWriter.CanAddShownWhen.shownForQuery(query: MediaQuery): ElementWriter.CanAddSizing {
+    return beforeSetup {
+        native.classes.add(context.kiteUiCss.querySet(query))
+    }
+}

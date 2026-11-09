@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.views.l2
 
+import com.lightningkite.kiteui.debugMode
 import com.lightningkite.kiteui.models.*
 import com.lightningkite.kiteui.views.Element
 import com.lightningkite.kiteui.views.ElementContext
@@ -8,6 +9,7 @@ import com.lightningkite.kiteui.views.canvas.DrawingContext2D
 import com.lightningkite.kiteui.views.canvas.TextAlign
 import com.lightningkite.kiteui.views.canvas.clear
 import com.lightningkite.kiteui.views.canvas.drawText
+import com.lightningkite.kiteui.views.canvas.ellipse
 import com.lightningkite.kiteui.views.canvas.fill
 import com.lightningkite.kiteui.views.canvas.fillPaint
 import com.lightningkite.kiteui.views.canvas.font
@@ -27,83 +29,118 @@ import kotlin.math.*
 /**
  * Data point for the graph.
  */
-data class Point(val x: Double, val y: Double)
+public data class Point(val x: Double, val y: Double)
 
 /**
  * Delegate class for drawing graphs on a Canvas.
  * This provides basic graphing functionality with customizable appearance.
  */
-open class GraphDelegate : CanvasDelegate() {
+public open class GraphDelegate : CanvasDelegate() {
     // Data to be displayed on the graph
-    var data: List<Point> = emptyList()
+    public var data: List<Point> = emptyList()
+
+    public enum class PointShape {
+        Square,
+        Circle,
+    }
 
     // Graph appearance properties
     private var _lineColor: Color? = null // Color.blue
-    var lineColor: Color
+    public var lineColor: Color
         get() = _lineColor ?: theme.foreground.closestColor()
         set(value) {
             _lineColor = value
         }
 
     private var _pointColor: Color? = null // Color.red
-    var pointColor: Color
+    public var pointColor: Color
         get() = _pointColor ?: theme.foreground.closestColor()
         set(value) {
             _pointColor = value
         }
 
     private var _gridColor: Color? = null // Color(0.8f, 0.8f, 0.8f, 1.0f)
-    var gridColor: Color
+    public var gridColor: Color
         get() = _gridColor ?: theme.background.closestColor().highlight(0.1f)
         set(value) {
             _gridColor = value
         }
 
     private var _axisColor: Color? = null // Color.black
-    var axisColor: Color
+    public var axisColor: Color
         get() = _axisColor ?: theme.foreground.closestColor()
         set(value) {
             _axisColor = value
         }
 
     private var _textColor: Color? = null // Color.black
-    var textColor: Color
+    public var textColor: Color
         get() = _textColor ?: theme.foreground.closestColor()
         set(value) {
             _textColor = value
         }
-    var showGrid: Boolean = true
-    var showPoints: Boolean = true
+    public var showGrid: Boolean = true
+    public var showPoints: Boolean = true
 
     private var _pointSize: Dimension? = null // 5.0.dp
-    var pointSize: Dimension
+    public var pointSize: Dimension
         get() = _pointSize ?: theme.padding.left
-        set(value) {
-            _pointSize = value
-        }
-
+        set(value) { _pointSize = value }
+    private var _pointShape: PointShape? = null // PointShape.Square
+    public var pointShape: PointShape
+        get() = _pointShape ?: PointShape.Square
+        set(value) { _pointShape = value }
     private var _lineWidth: Dimension? = null // 2.0.dp
-    var lineWidth: Dimension
+    public var lineWidth: Dimension
         get() = _lineWidth ?: 1.dp
         set(value) {
             _lineWidth = value
         }
 
     private var _padding: Dimension? = null // 0.dp
-    var padding: Dimension
+    public var padding: Dimension
         get() = _padding ?: (theme.font.size * 4)
         set(value) {
             _padding = value
         }
 
     // Axis labels
-    var xAxisLabel: String = "X"
-    var yAxisLabel: String = "Y"
+    public var xAxisLabel: String = "X"
+    public var yAxisLabel: String = "Y"
+
+    public var xAxisLabels: List<String>? = null
+    public var yAxisLabels: List<String>? = null
 
     // Font sizes
-    var axisLabelFontSize: Dimension = 1.rem
-    var tickLabelFontSize: Dimension = 0.8.rem
-    var noDataMessageFontSize: Dimension = 2.rem
+    public var axisLabelFontSize: Dimension = 1.rem
+    public var tickLabelFontSize: Dimension = 0.8.rem
+    public var noDataMessageFontSize: Dimension = 2.rem
+
+    // Calculate data bounds
+    private val rawMinX get() = min(0.0, data.minOfOrNull { it.x } ?: 0.0)
+    private val rawMaxX get() = max(0.0, data.maxOfOrNull { it.x } ?: 0.0)
+    private val rawMinY get() = min(0.0, data.minOfOrNull { it.y } ?: 0.0)
+    private val rawMaxY get() = max(0.0, data.maxOfOrNull { it.y } ?: 0.0)
+
+    // Add some padding to the bounds
+    private val rawRangeX get() = (rawMaxX - rawMinX).coerceAtLeast(1.0)
+    private val rawRangeY get() = (rawMaxY - rawMinY).coerceAtLeast(1.0)
+    private val minX get() = rawMinX - rawRangeX * 0.05
+    private val maxX get() = rawMaxX + rawRangeX * 0.05
+    private val minY get() = rawMinY - rawRangeY * 0.05
+    private val maxY get() = rawMaxY + rawRangeY * 0.05
+    private val xStep get() = xAxisLabels?.let { rawRangeX / (it.size - 1) } ?: calculateGridStep(maxX - minX)
+    private val yStep get() = yAxisLabels?.let { rawRangeY / (it.size - 1) } ?: calculateGridStep(maxY - minY)
+
+    private val xAxisLabelHeight = 2.5.rem.canvasUnits
+    private val yAxisLabelWidth: Double
+        // Measured over the same tick positions that get drawn, so the reserved width cannot
+        // disagree with what ends up in it. This used to be a second copy of the stepping loop,
+        // which also meant it span forever whenever yStep came out as 0.
+        get() = (2 + (yAxisLabels?.maxOf { it.length }
+            ?: axisTicks(minY, maxY, yStep, rawMinY, null)
+                .maxOfOrNull { formatNumber(it.first).length }
+            ?: 0) / 2.0).rem.canvasUnits
 
     override fun draw(context: DrawingContext2D) {
         if (data.isEmpty()) {
@@ -114,44 +151,46 @@ open class GraphDelegate : CanvasDelegate() {
         val width = context.width
         val height = context.height
 
-        // Calculate data bounds
-        val minX = data.minOfOrNull { it.x } ?: 0.0
-        val maxX = data.maxOfOrNull { it.x } ?: 0.0
-        val minY = data.minOfOrNull { it.y } ?: 0.0
-        val maxY = data.maxOfOrNull { it.y } ?: 0.0
-
-        // Add some padding to the bounds
-        val rangeX = (maxX - minX).coerceAtLeast(1.0)
-        val rangeY = (maxY - minY).coerceAtLeast(1.0)
-        val paddedMinX = minX - rangeX * 0.05
-        val paddedMaxX = maxX + rangeX * 0.05
-        val paddedMinY = minY - rangeY * 0.05
-        val paddedMaxY = maxY + rangeY * 0.05
-
         // Get padding in canvas units
         val paddingCanvas = padding.canvasUnits
 
         // Scale factors to convert data coordinates to canvas coordinates
-        val scaleX = (width - paddingCanvas * 2) / (paddedMaxX - paddedMinX)
-        val scaleY = (height - paddingCanvas * 2) / (paddedMaxY - paddedMinY)
+        val scaleX = (width - paddingCanvas * 2 - yAxisLabelWidth) / (maxX - minX)
+        val scaleY = (height - paddingCanvas * 2 - xAxisLabelHeight) / (maxY - minY)
 
         // Function to convert data X to canvas X
-        val toCanvasX = { x: Double -> (x - paddedMinX) * scaleX + paddingCanvas }
+        val toCanvasX = { x: Double -> (x - minX) * scaleX + paddingCanvas + yAxisLabelWidth }
 
         // Function to convert data Y to canvas Y (note the inversion for Y)
-        val toCanvasY = { y: Double -> height - ((y - paddedMinY) * scaleY + paddingCanvas) }
+        val toCanvasY = { y: Double -> height - ((y - minY) * scaleY + paddingCanvas + xAxisLabelHeight) }
 
         with(context) {
             // Clear the canvas
             clear()
 
+            // draw debug (Padding and Label Blocks)
+            if (debugMode) {
+                fillPaint = Color.fromHexString("#808050")
+                beginPath()
+                rect(0.0, 0.0, paddingCanvas, height)
+                rect(0.0, 0.0, width, paddingCanvas)
+                rect(width - paddingCanvas, 0.0, paddingCanvas, height)
+                rect(0.0, height - paddingCanvas, width, paddingCanvas)
+                fill()
+                fillPaint = Color.fromHexString("#65548a")
+                beginPath()
+                rect(paddingCanvas, paddingCanvas, yAxisLabelWidth, height - 2 * paddingCanvas)
+                rect(paddingCanvas, height - paddingCanvas - xAxisLabelHeight, width - 2 * paddingCanvas, xAxisLabelHeight)
+                fill()
+            }
+
             // Draw grid if enabled
             if (showGrid) {
-                drawGrid(context, paddedMinX, paddedMaxX, paddedMinY, paddedMaxY, toCanvasX, toCanvasY)
+                drawGrid(context, toCanvasX, toCanvasY)
             }
 
             // Draw axes
-            drawAxes(context, paddedMinX, paddedMaxX, paddedMinY, paddedMaxY, toCanvasX, toCanvasY)
+            drawAxes(context, toCanvasX, toCanvasY)
 
             // Draw data line
             strokePaint = lineColor
@@ -174,7 +213,14 @@ open class GraphDelegate : CanvasDelegate() {
                     beginPath()
                     val cx = toCanvasX(point.x)
                     val cy = toCanvasY(point.y)
-                    rect(cx - pointSizeCanvas / 2, cy - pointSizeCanvas / 2, pointSizeCanvas, pointSizeCanvas)
+                    when (pointShape) {
+                        PointShape.Square -> {
+                            rect(cx - pointSizeCanvas / 2, cy - pointSizeCanvas / 2, pointSizeCanvas, pointSizeCanvas)
+                        }
+                        PointShape.Circle -> {
+                            ellipse(cx, cy, pointSizeCanvas / 2, pointSizeCanvas / 2, 0.0, 0.0, 2*PI)
+                        }
+                    }
                     fill()
                 }
             }
@@ -222,35 +268,19 @@ open class GraphDelegate : CanvasDelegate() {
 
     private fun drawGrid(
         context: DrawingContext2D,
-        minX: Double,
-        maxX: Double,
-        minY: Double,
-        maxY: Double,
         toCanvasX: (Double) -> Double,
         toCanvasY: (Double) -> Double
     ) {
-        val width = context.width
-        val height = context.height
-
         with(context) {
             strokePaint = gridColor
             lineWidth = 0.5 * this@GraphDelegate.lineWidth.canvasUnits
-
-            val paddingCanvas = padding.canvasUnits
-
-            // Calculate grid line spacing
-            val rangeX = maxX - minX
-            val rangeY = maxY - minY
-
-            val xStep = calculateGridStep(rangeX)
-            val yStep = calculateGridStep(rangeY)
 
             // Draw vertical grid lines
             var x = ceil(minX / xStep) * xStep
             while (x <= maxX) {
                 beginPath()
-                moveTo(toCanvasX(x), paddingCanvas)
-                lineTo(toCanvasX(x), height - paddingCanvas)
+                moveTo(toCanvasX(x), toCanvasY(minY))
+                lineTo(toCanvasX(x), toCanvasY(maxY))
                 stroke()
                 x += xStep
             }
@@ -259,8 +289,8 @@ open class GraphDelegate : CanvasDelegate() {
             var y = ceil(minY / yStep) * yStep
             while (y <= maxY) {
                 beginPath()
-                moveTo(paddingCanvas, toCanvasY(y))
-                lineTo(width - paddingCanvas, toCanvasY(y))
+                moveTo(toCanvasX(minX), toCanvasY(y))
+                lineTo(toCanvasX(maxX), toCanvasY(y))
                 stroke()
                 y += yStep
             }
@@ -269,10 +299,6 @@ open class GraphDelegate : CanvasDelegate() {
 
     private fun drawAxes(
         context: DrawingContext2D,
-        minX: Double,
-        maxX: Double,
-        minY: Double,
-        maxY: Double,
         toCanvasX: (Double) -> Double,
         toCanvasY: (Double) -> Double
     ) {
@@ -287,61 +313,48 @@ open class GraphDelegate : CanvasDelegate() {
 
             // X-axis
             beginPath()
-            moveTo(paddingCanvas, toCanvasY(0.0).coerceIn(paddingCanvas, height - paddingCanvas))
-            lineTo(width - paddingCanvas, toCanvasY(0.0).coerceIn(paddingCanvas, height - paddingCanvas))
+            moveTo(toCanvasX(minX), toCanvasY(0.0))
+            lineTo(toCanvasX(maxX), toCanvasY(0.0))
             stroke()
 
             // Y-axis
             beginPath()
-            moveTo(toCanvasX(0.0).coerceIn(paddingCanvas, width - paddingCanvas), paddingCanvas)
-            lineTo(toCanvasX(0.0).coerceIn(paddingCanvas, width - paddingCanvas), height - paddingCanvas)
+            moveTo(toCanvasX(0.0), toCanvasY(minY))
+            lineTo(toCanvasX(0.0), toCanvasY(maxY))
             stroke()
 
             // Draw tick marks and labels
             fillPaint = axisColor
             font(tickLabelFontSize.canvasUnits, FontAndStyle(systemDefaultFont))
 
-            // Calculate tick spacing
-            val rangeX = maxX - minX
-            val rangeY = maxY - minY
-
-            val xStep = calculateGridStep(rangeX)
-            val yStep = calculateGridStep(rangeY)
-
             // X-axis ticks and labels
-            var x = ceil(minX / xStep) * xStep
-            while (x <= maxX) {
+            for ((x, label) in axisTicks(minX, maxX, xStep, rawMinX, xAxisLabels)) {
                 val cx = toCanvasX(x)
 
                 // Draw tick
                 beginPath()
-                moveTo(cx, toCanvasY(0.0).coerceIn(paddingCanvas, height - paddingCanvas))
-                lineTo(cx, toCanvasY(0.0).coerceIn(paddingCanvas, height - paddingCanvas) + 5)
+                moveTo(cx, toCanvasY(0.0))
+                lineTo(cx, toCanvasY(0.0) + (tickLabelFontSize / 3).canvasUnits)
                 stroke()
 
                 // Draw label
                 textAlign(TextAlign.center)
-                drawText(formatNumber(x), cx, height - paddingCanvas + 15)
-
-                x += xStep
+                drawText(label ?: formatNumber(x), cx, height - paddingCanvas - xAxisLabelHeight + 1.rem.canvasUnits)
             }
 
             // Y-axis ticks and labels
-            var y = ceil(minY / yStep) * yStep
-            while (y <= maxY) {
+            for ((y, label) in axisTicks(minY, maxY, yStep, rawMinY, yAxisLabels)) {
                 val cy = toCanvasY(y)
 
                 // Draw tick
                 beginPath()
-                moveTo(toCanvasX(0.0).coerceIn(paddingCanvas, width - paddingCanvas), cy)
-                lineTo(toCanvasX(0.0).coerceIn(paddingCanvas, width - paddingCanvas) - 5, cy)
+                moveTo(toCanvasX(0.0), cy)
+                lineTo(toCanvasX(0.0) - (tickLabelFontSize / 3).canvasUnits, cy)
                 stroke()
 
                 // Draw label
                 textAlign(TextAlign.right)
-                drawText(formatNumber(y), paddingCanvas - 8, cy + 4)
-
-                y += yStep
+                drawText(label ?: formatNumber(y), paddingCanvas + yAxisLabelWidth - 0.5.rem.canvasUnits, cy + 0.3.rem.canvasUnits)
             }
         }
     }
@@ -355,12 +368,13 @@ open class GraphDelegate : CanvasDelegate() {
 
             // X-axis label
             textAlign(TextAlign.center)
-            drawText(xAxisLabel, width / 2, height - paddingCanvas / 3)
+            drawText(xAxisLabel, width / 2 + yAxisLabelWidth / 2, height - paddingCanvas - 0.15.rem.canvasUnits)
 
             // Y-axis label
             save()
-            translate(paddingCanvas / 3, height / 2)
+            translate(paddingCanvas + 1.rem.canvasUnits, height / 2 - xAxisLabelHeight / 2)
             rotate(-PI / 2)
+            textAlign(TextAlign.center)
             drawText(yAxisLabel, 0.0, 0.0)
             restore()
         }
@@ -391,8 +405,8 @@ open class GraphDelegate : CanvasDelegate() {
     }
 }
 
-class GraphCanvas(private val canvas: Canvas) : Element by canvas, GraphDelegate() {
-    constructor(context: ElementContext) : this(Canvas(context))
+public class GraphCanvas(private val canvas: Canvas) : Element by canvas, GraphDelegate() {
+    public constructor(context: ElementContext) : this(Canvas(context))
 
     init {
         canvas.delegate = this as GraphDelegate
@@ -403,7 +417,7 @@ class GraphCanvas(private val canvas: Canvas) : Element by canvas, GraphDelegate
  * Create a [GraphCanvas] with the given setup.
  */
 @OptIn(ExperimentalContracts::class)
-inline fun ElementWriter.graph(setup: GraphCanvas.() -> Unit = {}): GraphCanvas {
+public inline fun ElementWriter.graph(setup: GraphCanvas.() -> Unit = {}): GraphCanvas {
     contract { callsInPlace(setup, InvocationKind.EXACTLY_ONCE) }
     return write(GraphCanvas(context), setup)
 }
@@ -411,7 +425,7 @@ inline fun ElementWriter.graph(setup: GraphCanvas.() -> Unit = {}): GraphCanvas 
 /**
  * Extension function to create a line graph with the given data.
  */
-inline fun ElementWriter.lineGraph(
+public inline fun ElementWriter.lineGraph(
     data: List<Point>,
     setup: GraphCanvas.() -> Unit = {}
 ): GraphCanvas {
@@ -427,7 +441,7 @@ inline fun ElementWriter.lineGraph(
  */
 @JvmName("lineGraphFromYValues")
 @JsName("lineGraphFromYValues")
-inline fun ElementWriter.lineGraph(
+public inline fun ElementWriter.lineGraph(
     yValues: List<Double>,
     setup: GraphCanvas.() -> Unit = {}
 ): GraphCanvas {
@@ -440,9 +454,46 @@ inline fun ElementWriter.lineGraph(
  */
 @JvmName("lineGraphFromPairs")
 @JsName("lineGraphFromPairs")
-inline fun ElementWriter.lineGraph(
+public inline fun ElementWriter.lineGraph(
     points: List<Pair<Double, Double>>,
     setup: GraphCanvas.() -> Unit = {}
 ): GraphCanvas {
     return lineGraph(points.map { Point(it.first, it.second) }, setup)
+}
+
+/**
+ * The tick positions to draw on one axis between [from] and [to], each paired with its label.
+ *
+ * With no [labels] the ticks are round multiples of [step] from zero and every label is null,
+ * leaving the caller to format the number. With [labels] there is exactly one tick per label,
+ * anchored at [labelOrigin] - labels span the whole plotted range and are indexed from its minimum,
+ * which is not zero when the data extends below it.
+ *
+ * The distinction that makes this worth extracting: [from] and [to] pad the plotted range by 5% on
+ * *each* side, and that padding exceeds one step once there are 21 or more labels. A labelled axis
+ * therefore has to skip the positions below the first label and stop at the last, rather than
+ * indexing the list with whatever the arithmetic produces.
+ */
+internal fun axisTicks(
+    from: Double,
+    to: Double,
+    step: Double,
+    labelOrigin: Double,
+    labels: List<String>?,
+): List<Pair<Double, String?>> {
+    if (step <= 0.0 || !step.isFinite()) return emptyList()
+    val origin = if (labels != null) labelOrigin else 0.0
+    val result = ArrayList<Pair<Double, String?>>()
+    var position = origin + ceil((from - origin) / step) * step
+    while (position <= to) {
+        if (labels == null) {
+            result.add(position to null)
+        } else {
+            val index = ((position - origin) / step).roundToInt()
+            if (index >= labels.size) break
+            if (index >= 0) result.add(position to labels[index])
+        }
+        position += step
+    }
+    return result
 }

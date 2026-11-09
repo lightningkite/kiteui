@@ -1,28 +1,19 @@
 import com.lightningkite.kiteui.KiteUiPlugin
 import com.lightningkite.kiteui.KiteUiPluginExtension
-import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.plugin.cocoapods.CocoapodsExtension
-import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnLockMismatchReport
 import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootExtension
 import java.util.*
 
-// KMP currently doesn't disable iOS target and dependency resolution correctly when not on a mac.
-// So we work around it on non mac machines with this check
-val onMac = System.getProperty("os.name").contains("Mac", ignoreCase = true)
-
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
-    if (System.getProperty("os.name").contains("Mac", ignoreCase = true)) {
-        alias(libs.plugins.kotlin.cocoapods)
-    }
     alias(libs.plugins.kotlin.plugin.serialization)
-    alias(libs.plugins.androidApplication)
+    alias(libs.plugins.androidKmpLibrary)
     alias(libs.plugins.roborazzi)
     alias(libs.plugins.kjsplain)
     alias(libs.plugins.kfc)
 }
+
 apply<KiteUiPlugin>()
 configure<KiteUiPluginExtension> {
     this.packageName = "com.lightningkite.mppexampleapp"
@@ -42,83 +33,109 @@ version = "1.0-SNAPSHOT"
 kotlin {
     applyDefaultHierarchyTemplate()
 
-    androidTarget {
-        @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    // The installable Android app lives in :example-app-android - AGP 9 doesn't allow com.android.application in a
+    // KMP module.
+    android {
+        // Must match the KiteUI packageName above: the generated Resources.android.kt uses an unqualified R.
+        namespace = "$group.mppexampleapp"
+        testNamespace = "$group.mppexampleapp.test"
+        compileSdk = 36
+        minSdk = 24  // library-skia (Skiko) requires API 24+
+        enableCoreLibraryDesugaring = true
+        androidResources { enable = true }
+        withHostTest {
+            isIncludeAndroidResources = true
+            // Matches :library - see the same setting there for why. Kept in step deliberately:
+            // both modules compile commonTest sources against the same stubbed android.jar, so a
+            // test that logs must not be writable in one module and impossible in the other.
+            isReturnDefaultValues = true
+        }
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
         }
     }
-    if (onMac) {
-        iosX64()
-        iosArm64()
-        iosSimulatorArm64()
+
+    if (iosEnabled) {
+        listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+            target.binaries.framework {
+                baseName = "shared"
+                export(project(":library"))
+            }
+        }
     }
-    js(IR) {
+
+    js {
         binaries.executable()
         browser()
     }
     compilerOptions {
         freeCompilerArgs.add("-Xexpect-actual-classes")
-        optIn.add("kotlinx.cinterop.BetaInteropApi")
-        optIn.add("kotlinx.cinterop.ExperimentalForeignApi")
         optIn.add("kotlin.time.ExperimentalTime")
         optIn.add("kotlin.uuid.ExperimentalUuidApi")
     }
 
     sourceSets {
-        val commonMain by getting {
+        val commonMain = getByName("commonMain") {
             dependencies {
                 api(project(":library"))
                 api(project(":library-lottie"))
                 api(project(":library-camera"))
+                api(project(":library-map"))
+                api("com.lightningkite.services:data-shared:1.3.0")
+                api("com.lightningkite.services:database-shared:1.3.0")
             }
         }
 
-        val commonHtmlMain by creating {
+        val commonHtmlMain = create("commonHtmlMain") {
             dependsOn(commonMain)
         }
 
-        val jsMain by getting {
+        val jsMain = getByName("jsMain") {
             dependsOn(commonHtmlMain)
             dependencies {
                 implementation(devNpm("webpack-bundle-analyzer", "4.10.2"))
             }
         }
 
-        val androidMain by getting {
+        val androidMain = getByName("androidMain") {
         }
 
-        if (onMac) {
-            val iosMain by getting {
+        // Opt in across the whole iOS hierarchy rather than on the native compilations. The
+        // shared iosMain metadata compilation is not a KotlinNativeTarget compilation, so a
+        // target-level opt-in leaves compileIosMainKotlinMetadata without it. Kotlin also
+        // requires a source set's opt-ins to be a superset of those of the source sets it
+        // depends on, so the leaf target source sets must be covered too, not just iosMain.
+        matching { it.name.startsWith("ios") }.configureEach {
+            languageSettings {
+                optIn("kotlinx.cinterop.BetaInteropApi")
+                optIn("kotlinx.cinterop.ExperimentalForeignApi")
             }
         }
 
-        val commonTest by getting {
+        val commonTest = getByName("commonTest") {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(project(":test-utilities"))
             }
         }
 
-        val commonInteractiveTest by creating() {
+        val commonInteractiveTest = create("commonInteractiveTest") {
             dependsOn(commonTest)
         }
-        val jsTest by getting {
+        val jsTest = getByName("jsTest") {
             dependsOn(commonInteractiveTest)
         }
-        val androidUnitTest by getting {
+        val androidHostTest = getByName("androidHostTest") {
             dependsOn(commonInteractiveTest)
         }
-        if (onMac) {
-            val iosTest by getting {
-                dependsOn(commonInteractiveTest)
-            }
+        matching { it.name == "iosTest" }.configureEach {
+            dependsOn(commonInteractiveTest)
         }
     }
 
     jvm("jvmSsr")
     sourceSets {
-        val jvmSsrMain by getting {
+        val jvmSsrMain = getByName("jvmSsrMain") {
             dependsOn(get("commonHtmlMain"))
             dependencies {
                 implementation(libs.ktor.server.core)
@@ -129,76 +146,23 @@ kotlin {
     }
 //    jvm("jvmSwing")
 //    sourceSets {
-//        val jvmSwingMain by getting {
+//        val jvmSwingMain = getByName("jvmSwingMain") {
 //        }
 //    }
-
-    if (onMac) {
-        // We have to manually call this because the shortcut isn't available when plugin is not applied and gradle will
-        // fail even behind the if check
-        (this as ExtensionAware).extensions.configure<CocoapodsExtension>("cocoapods", {
-            // Required properties
-            // Specify the required Pod version here. Otherwise, the Gradle project version is used.
-            version = "1.0"
-            summary = "Some description for a Kotlin/Native module"
-            homepage = "Link to a Kotlin/Native module homepage"
-            ios.deploymentTarget = "14.0"
-
-            // Optional properties
-            // Configure the Pod name here instead of changing the Gradle project name
-            name = "shared"
-
-            framework {
-                baseName = "shared"
-                export(project(":library"))
-//            embedBitcode(BitcodeEmbeddingMode.DISABLE)
-//            podfile = project.file("../example-app-ios/Podfile")
-            }
-//        pod("Library") {
-//            version = "1.0"
-//            source = path(project.file("../library"))
-//        }
-
-            // Maps custom Xcode configuration to NativeBuildType
-            xcodeConfigurationToNativeBuildType["CUSTOM_DEBUG"] = NativeBuildType.DEBUG
-            xcodeConfigurationToNativeBuildType["CUSTOM_RELEASE"] = NativeBuildType.RELEASE
-        })
-    }
 }
 
-android {
-    namespace = "$group.mppexampleapp"
-    testNamespace = "$group.mppexampleapp.test"
-    sourceSets["main"].manifest.srcFile("src/androidMain/AndroidManifest.xml")
-    compileSdk = 36
+dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
+}
 
-    defaultConfig {
-        applicationId = "com.lightningkite.kiteuiexample"
-        minSdk = 24  // library-skia (Skiko) requires API 24+
-        targetSdk = 36
-        versionCode = 1
-        versionName = project.version.toString()
-
-        testInstrumentationRunner = "android.support.test.runner.AndroidJUnitRunner"
-    }
-    compileOptions {
-        // Flag to enable support for the new language APIs
-        isCoreLibraryDesugaringEnabled = true
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
-    }
-    testOptions {
-        unitTests {
-            isIncludeAndroidResources = true
-        }
-    }
-    dependencies {
-        coreLibraryDesugaring(libs.desugar.jdk.libs)
-    }
+// Serve the brand mark at /logo.svg (the web favicon) straight from the designer's file at the
+// repository root rather than a copy of it, so there is one logo to update.
+tasks.named<ProcessResources>("jsProcessResources") {
+    from(rootProject.file("logo.svg"))
 }
 
 fun env(name: String, profile: String) {
-    tasks.create("deployWeb${name}Init", Exec::class.java) {
+    tasks.register("deployWeb${name}Init", Exec::class.java) {
         group = "deploy"
         this.dependsOn("jsBundleProduction")
         this.environment("AWS_PROFILE", "$profile")
@@ -210,7 +174,7 @@ fun env(name: String, profile: String) {
         this.args("init")
         this.workingDir = file("terraform/$name")
     }
-    tasks.create("deployWeb${name}", Exec::class.java) {
+    tasks.register("deployWeb${name}", Exec::class.java) {
         group = "deploy"
         this.dependsOn("deployWeb${name}Init")
         this.environment("AWS_PROFILE", "$profile")

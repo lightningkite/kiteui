@@ -9,18 +9,21 @@ import com.lightningkite.kiteui.OverrideOnly
 import com.lightningkite.kiteui.models.*
 import com.lightningkite.kiteui.reactive.Action
 import com.lightningkite.kiteui.views.*
+import com.lightningkite.kiteui.views.AiDriver
 
 @OptIn(ExperimentalKiteUi::class)
-actual class Button actual constructor(context: ElementContext): NativeContainerElementWithSecondaryAction(context) {
-    override val driverActions get() = super.driverActions + buttonDriverActions()
-    val progress = ProgressBar(context.activity, null, android.R.attr.progressBarStyleSmall).apply {
+public actual class Button actual constructor(context: ElementContext): NativeContainerElementWithSecondaryAction(context) {
+    override val driverActions: AiDriver.Actions get() = super.driverActions + buttonDriverActions()
+    internal val progress: ProgressBar = ProgressBar(context.activity, null, android.R.attr.progressBarStyleSmall).apply {
         minimumWidth = 0
         minimumHeight = 0
         visibility = View.GONE
     }
-    override val native = FrameLayout(context.activity).apply {
+    override val native: FrameLayout = FrameLayout(context.activity).apply {
         isClickable = true
     }
+
+    //TODO setup functionality for accessibleRole and accessibleHasPopup
 
     @OverrideOnly
     override fun onStartup() {
@@ -28,7 +31,7 @@ actual class Button actual constructor(context: ElementContext): NativeContainer
         addChild(object: NativeElement(context) {
             override val native = this@Button.progress
         })
-        foregroundProcesses.addListener { progress.visibility = if(!foregroundProcesses.state.success) View.VISIBLE else View.GONE }
+        foregroundProcesses.addListener { progress.visibility = if(!foregroundProcesses.state.ready) View.VISIBLE else View.GONE }
     }
 
     override fun nativeApplyTheme(theme: ThemeAndBack) {
@@ -47,7 +50,7 @@ actual class Button actual constructor(context: ElementContext): NativeContainer
                 action?.startAction(this)
             }
         }
-        native.setOnLongClickListener {
+        extraLongClickHandler = {
             if (enabled) {
                 secondaryAction?.startAction(this)
                 secondaryAction != null

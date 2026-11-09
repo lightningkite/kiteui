@@ -1,5 +1,6 @@
 package com.lightningkite.mppexampleapp.docs
 
+import com.lightningkite.kiteui.InternalKiteUi
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.models.*
 import com.lightningkite.kiteui.reactive.*
@@ -307,26 +308,6 @@ object LayoutPage : DocPage {
                                     }
                                 }
                             }
-                            emphasized.text("However, per-element gap useful in some situations.  Here's how to do it:")
-                            example("""
-                                col {
-                                    card.text("Start")
-                                    card.text("Normal gap above me")
-                                    spacingOverrideBeforeNext(2.px)
-                                    card.text("2.px above me")
-                                    spacingOverrideBeforeNext(5.rem)
-                                    card.text("5.rem above me")
-                                }
-                            """.trimIndent()) {
-                                col {
-                                    card.text("Start")
-                                    card.text("Normal gap above me")
-                                    spacingOverrideBeforeNext(2.px)
-                                    card.text("2.px above me")
-                                    spacingOverrideBeforeNext(5.rem)
-                                    card.text("5.rem above me")
-                                }
-                            }
                         }
                     }
                 }
@@ -354,29 +335,29 @@ object LayoutPage : DocPage {
                     text("Sometimes you have a fairly small list of data that you want to display.")
                     example("""
                         val strings = Signal(listOf("First", "Second", "Third", "Fourth"))
-                        col {
-                            forEach(strings) {
-                                text { content = it }
-                            }
+                        colOfExpensive(strings) {
+                            text { content = it }
                         }
                     """.trimIndent()) {
                         val strings = Signal(listOf("First", "Second", "Third", "Fourth"))
-                        col {
-                            forEach(strings) {
-                                text { content = it }
-                            }
+                        colOfExpensive(strings) {
+                            text { content = it }
                         }
                     }
                     text("Have a small dataset that needs to scroll add the scrolling\nor scrollingHorizontally view modifiers.")
                     example("""
                         sizeConstraints(height = 10.rem).scrolling.col {
                             val strings = Signal((0..20).toList().map { "String ${'$'}it" })
+                            @OptIn(InternalKiteUi::class)
+                            @Suppress("DEPRECATION")
                             forEach(strings) { string ->
                                 text { content = string }
                             }
                         }""".trimIndent()) {
                         sizeConstraints(height = 10.rem).scrolling.col {
                             val strings = Signal((0..20).toList().map { "String $it" })
+                            @OptIn(InternalKiteUi::class)
+                            @Suppress("DEPRECATION")
                             forEach(strings) { string ->
                                 text { content = string }
                             }
@@ -493,10 +474,7 @@ object LayoutPage : DocPage {
                     text("You can provide explicit sizes and size rules to views using the 'sizeConstraints' modifier.")
                     example("""
                         frame {
-                            centered -
-                                    sizeConstraints(width = 10.rem, height = 10.rem) -
-                                    card -
-                                    text("I will always be a 10x10 square.")
+                            centered.sizeConstraints(width = 10.rem, height = 10.rem).card.text("I will always be a 10x10 square.")
                         }
                     """.trimIndent()) {
                         frame {
@@ -507,10 +485,7 @@ object LayoutPage : DocPage {
                     text("Elements are not permitted to overrun their parent's size (except when it's scrollable), so you can use 'width' and 'height' to create elements that work across multiple screen sizes effectively.")
                     example("""
                         frame {
-                            centered.
-                                    sizeConstraints(width = 20.rem) -
-                                    card.
-                                    text("This will be 20rem or less.  Try changing the screen's size to watch its behavior.")
+                            centered.sizeConstraints(width = 20.rem).card.text("This will be 20rem or less.  Try changing the screen's size to watch its behavior.")
                         }
                     """.trimIndent()) {
                         frame {

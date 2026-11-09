@@ -1,148 +1,131 @@
+@file:MustUseReturnValues
+
 package com.lightningkite.kiteui.views
 
-import com.lightningkite.kiteui.identityHashCode
+import com.lightningkite.kiteui.InternalKiteUi
 import com.lightningkite.kiteui.models.Edges
-import com.lightningkite.kiteui.models.ScreenTransitions
-import com.lightningkite.reactive.context.*
-import com.lightningkite.reactive.core.*
+import com.lightningkite.reactive.core.Constant
+import com.lightningkite.reactive.core.Reactive
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlin.reflect.KProperty
-import kotlinx.coroutines.CoroutineScope
 
-// by Claude - all rContextAddon defaults write to the root RContext so they're shared across the tree.
-// Explicit sets (via the setter) write to the local context, shadowing the root for that subtree.
+/**
+ * A value stored on [ElementContext], used as an extension property.
+ *
+ * ```kotlin
+ * public var ElementContext.accentLevel: Int by contextAddon(0)
+ *
+ * col {
+ *     context.accentLevel = 2
+ *     text { }  // sees accentLevel == 2
+ * }
+ * ```
+ * The [scope] decides which contexts see a value that was set. If nothing has set it, reading returns the default
+ * from [init].
+ *
+ * Values are stored by property name. Two addon properties with the same name share a value.
+ *
+ * Setting a property doesn't notify anyone. To get updates, store a [Reactive] in it.
+ */
+public class ContextAddon<T>(public val scope: Scope = Scope.Cascading, public val init: Init<T>) {
+    /** Decides which contexts see a value that was set. */
+    public enum class Scope {
+        /**
+         * One value for the whole app. Setting it anywhere replaces it everywhere.
+         *
+         * It is stored on the [root][ElementContext.root]. Use it for app-wide values like `pageNavigator`.
+         */
+        Global,
 
-class ContextAddon<T>(val init: Init<T>) {
-    fun interface Init<out T> {
-        fun get(context: ElementContext, property: KProperty<*>): T
+        /**
+         * Seen by the context that set it and everything inside it. This is the default.
+         *
+         * A context inside can set its own value. Only that context and the ones inside it see the new value.
+         */
+        Cascading,
 
-        data class Value<T>(val value: T) : Init<T> {
+        /**
+         * Seen only by the context that set it.
+         *
+         * Containers inside it see the default. Leaf elements share their container's context, so they do see it.
+         */
+        Local,
+    }
+
+    /** Makes the default value of an addon. */
+    public fun interface Init<out T> {
+        /** Returns the default. Called when the property is read before it is set. */
+        public fun get(context: ElementContext, property: KProperty<*>): T
+
+        /** A fixed default. */
+        public data class Value<T>(val value: T) : Init<T> {
             override fun get(context: ElementContext, property: KProperty<*>): T = value
         }
-        data class Lazy<T>(val init: (ElementContext) -> T) : Init<T> {
+
+        /**
+         * A default made by [init] on the first read, using the context being read.
+         *
+         * The result is saved on that context, so everything inside it shares it.
+         */
+        public data class Lazy<T>(val init: (ElementContext) -> T) : Init<T> {
             override fun get(context: ElementContext, property: KProperty<*>): T = init(context)
         }
-        data object LateInit : Init<Nothing> {
+
+        /** No default. Reading before it is set throws [IllegalStateException]. */
+        public data object LateInit : Init<Nothing> {
             override fun get(context: ElementContext, property: KProperty<*>): Nothing =
                 throw IllegalStateException("late-init addon '${property.name}' has not been initialized.")
         }
     }
 
-    constructor(value: T) : this(Init.Value(value))
-    constructor(init: (ElementContext) -> T) : this(Init.Lazy(init))
+    public constructor(mode: Scope, value: T) : this(mode, Init.Value(value))
 
     @Suppress("UNCHECKED_CAST")
-    operator fun getValue(thisRef: ElementContext, property: KProperty<*>): T =
-        thisRef.addons.getOrPut(property.name) { init.get(thisRef, property) } as T
+    public operator fun getValue(thisRef: ElementContext, property: KProperty<*>): T = when (scope) {
+        Scope.Global -> thisRef.root.addons.getLocalOrElse(property.name) { default(thisRef.root, property) }
+        Scope.Cascading -> thisRef.addons.getOrElse(property.name) { default(thisRef, property) }
+        Scope.Local -> thisRef.addons.getLocalOrElse(property.name) { default(thisRef, property) }
+    } as T
 
-    operator fun setValue(thisRef: ElementContext, property: KProperty<*>, value: T) {
-        thisRef.addons[property.name] = value
+    // Claude: a Value default is the same object on every read, so only made defaults are stored.
+    private fun default(context: ElementContext, property: KProperty<*>): T {
+        val value = init.get(context, property)
+        if (init !is Init.Value) context.addons[property.name] = value
+        return value
+    }
+
+    public operator fun setValue(thisRef: ElementContext, property: KProperty<*>, value: T) {
+        val target = if (scope == Scope.Global) thisRef.addons.root else thisRef.addons
+        target[property.name] = value
     }
 }
 
-fun <T> contextAddon(init: T) = ContextAddon(init)
-fun <T> lateInitContextAddon() = ContextAddon<T>(ContextAddon.Init.LateInit)
-fun <T> lazyContextAddon(init: (ElementContext) -> T) = ContextAddon(init)
-
-@Deprecated("Renamed to reflect change in receiver", ReplaceWith("contextAddon(init)"))
-fun <T> rContextAddon(init: T) = contextAddon(init)
-
-@Deprecated("Renamed to reflect change in receiver", ReplaceWith("lazyContextAddon(init)"))
-fun <T> rContextAddonGenerate(init: (ElementContext) -> T) = lazyContextAddon(init)
-
-@Deprecated("Renamed to reflect change in receiver", ReplaceWith("lateInitContextAddon()"))
-fun <T> rContextAddonInit() = lateInitContextAddon<T>()
-
-var ElementContext.safeInsets by lazyContextAddon<Reactive<Edges>> { Constant(Edges.ZERO) }
-
-var ElementContext.popoverParent by lazyContextAddon<ContainerElement?> { null }
-var ElementContext.popoverCloser by lazyContextAddon<(() -> Unit)?> { null }
-var ElementContext.popoverKeepOpen by lazyContextAddon { 0 }
-
-fun ElementContext.closePopovers() {
-    popoverCloser?.invoke()
-    popoverCloser = null
-    popoverParent?.context?.closePopovers()
-}
-
-fun ElementContext.closeThisPopover() {
-    popoverCloser?.invoke()
-    popoverCloser = null
-    popoverParent?.context?.closeSiblingPopovers()
-}
-
-fun ElementContext.closeSiblingPopovers() {
-    popoverCloser?.invoke()
-    popoverCloser = null
-}
-
-fun ElementContext.keepPopoverOpen(lifecycle: CoroutineScope) {
-    popoverKeepOpen++
-    lifecycle.onRemove { popoverKeepOpen-- }
-}
-
-fun ElementWriter.popoverWriter(
-    overlay: ElementWriter = this,
-    popoverRoot: Boolean = false,
-    close: () -> Unit
-): ViewWriter {
-    context.popoverCloser?.invoke()
-    context.popoverCloser = close
-
-    val writer = object : ViewWriter, ElementWriter by overlay.split() {}
-
-    writer.context.popoverParent = (this@popoverWriter as? ContainerElement)?.takeIf { !popoverRoot }
-    writer.context.popoverCloser = null
-    writer.context.popoverKeepOpen = 0
-
-    return writer
-}
-
-fun Element.popoverWriter(overlay: ElementWriter, popoverRoot: Boolean = false, close: () -> Unit): ViewWriter {
-    context.popoverCloser?.invoke()
-    context.popoverCloser = close
-
-    val writer = object : ViewWriter, ElementWriter by overlay.split() {}
-
-    writer.context.popoverParent = (this@popoverWriter as? ContainerElement)?.takeIf { !popoverRoot }
-    writer.context.popoverCloser = null
-    writer.context.popoverKeepOpen = 0
-
-    return writer
-}
-
-fun ContainerElement.popoverWriter(
-    overlay: ElementWriter = this,
-    popoverRoot: Boolean = false,
-    close: () -> Unit
-): ViewWriter {
-    context.popoverCloser?.invoke()
-    context.popoverCloser = close
-
-    val writer = object : ViewWriter, ElementWriter by overlay.split() {}
-
-    writer.context.popoverParent = this@popoverWriter.takeIf { !popoverRoot }
-    writer.context.popoverCloser = null
-    writer.context.popoverKeepOpen = 0
-
-    return writer
-}
+/** Returns an addon with the fixed default [init]. See [ContextAddon.Scope] for [scope]. */
+public fun <T> contextAddon(init: T, scope: ContextAddon.Scope = ContextAddon.Scope.Cascading): ContextAddon<T> = ContextAddon(scope, init)
 
 /**
- * Opens a ContainerElement context that can be used to render overlays. Note that on some platforms, this will spawn a new
- * view tree in the underlying view system. For example, on iOS modal overlays are rendered in a new ViewController,
- * which can be useful when overlaying over a bottom sheet. A side effect of this behavior is that non-modal overlays
- * will appear under bottom sheets on iOS.
+ * Returns an addon with no default. Reading it before it is set throws [IllegalStateException].
  *
- * @param modal `true` if this overlay is intended as a modal, meaning that it covers and _may_ prevent interaction with
- * the UI under the modal.
- *
- * Note that setting this value to true does not enforce modality, but it may opt the layout in
- * to a more appropriate presentation strategy used by the native view system. (This behavior could be enforced using
- * `dismissBackground`, for example.) Setting this value to `false` guarantees that the presentation strategy
- * *will not* prevent interaction with views below the overlay.
+ * See [ContextAddon.Scope] for [scope].
  */
-expect fun ElementContext.overlay(
-    modal: Boolean = true,
-    transition: ScreenTransitions = ScreenTransitions.Fade,
-    body: ContainerElement.(remove: () -> Unit) -> Unit
-)
+public fun <T> lateInitContextAddon(scope: ContextAddon.Scope = ContextAddon.Scope.Cascading): ContextAddon<T> =
+    ContextAddon(scope, ContextAddon.Init.LateInit)
+
+/**
+ * Returns an addon whose default is made by [init] on the first read, from the context being read.
+ *
+ * The result is saved on that context, so everything inside it shares it. For [Global][ContextAddon.Scope.Global],
+ * [init] gets the root context. See [ContextAddon.Scope] for [scope].
+ */
+public fun <T> lazyContextAddon(scope: ContextAddon.Scope = ContextAddon.Scope.Cascading, init: (ElementContext) -> T): ContextAddon<T> =
+    ContextAddon(scope, ContextAddon.Init.Lazy(init))
+
+public var ElementContext.safeInsets: Reactive<Edges> by contextAddon(Constant(Edges.ZERO), ContextAddon.Scope.Global)
+
+/**
+ * The dispatcher elements use instead of `Dispatchers.Main.immediate`, or `null` for the default.
+ *
+ * SSR sets it so reactive code runs synchronously.
+ */
+public var ElementContext.ssrDispatcher: CoroutineDispatcher? by contextAddon(null, ContextAddon.Scope.Global)
+    @InternalKiteUi set

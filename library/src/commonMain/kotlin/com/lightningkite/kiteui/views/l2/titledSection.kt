@@ -7,36 +7,35 @@ import com.lightningkite.kiteui.views.ViewWriter
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.contextAddon
 
-var ElementContext.titleDepth: Int by contextAddon(0)
+/**
+ * How many [titledSection]s this context is inside. It picks the heading level. `0` outside any.
+ */
+public var ElementContext.titleDepth: Int by contextAddon(0)
 
 @Deprecated("Use directly through context", ReplaceWith("context.titleDepth"))
-var ElementWriter.titleDepth
+public var ElementWriter.titleDepth: Int
     get() = context.titleDepth
     set(value) { context.titleDepth = value }
 
-fun ElementWriter.titledSection(
+public fun ElementWriter.titledSection(
     title: String,
     content: RowOrCol.() -> Unit,
-) = titledSection({ this.content = title }, content)
+): Unit = titledSection({ this.content = title }, content)
 
-inline fun ElementWriter.titledSection(
+public inline fun ElementWriter.titledSection(
     crossinline titleSetup: TextView.() -> Unit = {},
     content: RowOrCol.() -> Unit,
 ) {
     col {
         space(4.0)
-        try {
-            when (++context.titleDepth) {
-                1 -> h1(titleSetup)
-                2 -> h2(titleSetup)
-                3 -> h3(titleSetup)
-                4 -> h4(titleSetup)
-                5 -> h5(titleSetup)
-                else -> h6(titleSetup)
-            }
-            content()
-        } finally {
-            context.titleDepth--
+        when (++context.titleDepth) {
+            1 -> h1(titleSetup)
+            2 -> h2(titleSetup)
+            3 -> h3(titleSetup)
+            4 -> h4(titleSetup)
+            5 -> h5(titleSetup)
+            else -> h6(titleSetup)
         }
+        content()
     }
 }

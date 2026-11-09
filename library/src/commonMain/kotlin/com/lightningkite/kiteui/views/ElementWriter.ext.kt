@@ -1,8 +1,9 @@
+@file:MustUseReturnValues
+
 package com.lightningkite.kiteui.views
 
 import com.lightningkite.kiteui.InternalKiteUi
 import com.lightningkite.kiteui.OverrideOnly
-import com.lightningkite.kiteui.UnsafeModifier
 
 private class BeforeSetup(
     val wraps: ElementWriter,
@@ -15,64 +16,36 @@ private class BeforeSetup(
     }
 }
 
-fun ElementWriter.beforeSetup(setup: Element.() -> Unit): ElementWriter = BeforeSetup(this, setup)
-fun ElementWriter.CanAddScrolling.beforeSetup(setup: Element.() -> Unit): ElementWriter.CanAddScrolling = BeforeSetup(this, setup)
-fun ElementWriter.CanAddTheme.beforeSetup(setup: Element.() -> Unit): ElementWriter.CanAddTheme = BeforeSetup(this, setup)
-fun ElementWriter.CanAddSizing.beforeSetup(setup: Element.() -> Unit): ElementWriter.CanAddSizing = BeforeSetup(this, setup)
-fun ElementWriter.CanAddShownWhen.beforeSetup(setup: Element.() -> Unit): ElementWriter.CanAddShownWhen = BeforeSetup(this, setup)
-fun ElementWriter.CanAddWeight.beforeSetup(setup: Element.() -> Unit): ElementWriter.CanAddWeight = BeforeSetup(this, setup)
-fun ElementWriter.CanAddAlignment.beforeSetup(setup: Element.() -> Unit): ElementWriter.CanAddAlignment = BeforeSetup(this, setup)
-fun ViewWriter.beforeSetup(setup: Element.() -> Unit): ViewWriter = BeforeSetup(this, setup)
+public fun ElementWriter.beforeSetup(setup: Element.() -> Unit): ElementWriter = BeforeSetup(this, setup)
+public fun ElementWriter.CanAddScrolling.beforeSetup(setup: Element.() -> Unit): ElementWriter.CanAddScrolling = BeforeSetup(this, setup)
+public fun ElementWriter.CanAddTheme.beforeSetup(setup: Element.() -> Unit): ElementWriter.CanAddTheme = BeforeSetup(this, setup)
+public fun ElementWriter.CanAddSizing.beforeSetup(setup: Element.() -> Unit): ElementWriter.CanAddSizing = BeforeSetup(this, setup)
+public fun ElementWriter.CanAddShownWhen.beforeSetup(setup: Element.() -> Unit): ElementWriter.CanAddShownWhen = BeforeSetup(this, setup)
+public fun ElementWriter.CanAddWeight.beforeSetup(setup: Element.() -> Unit): ElementWriter.CanAddWeight = BeforeSetup(this, setup)
+public fun ElementWriter.CanAddAlignment.beforeSetup(setup: Element.() -> Unit): ElementWriter.CanAddAlignment = BeforeSetup(this, setup)
+public fun ViewWriter.beforeSetup(setup: Element.() -> Unit): ViewWriter = BeforeSetup(this, setup)
 
 
-private class Split(parent: ElementWriter) : ViewWriter, ElementWriter by parent {
-    override val context: ElementContext = parent.context.split()
+private class WithChildContext(parent: ElementWriter) : ViewWriter, ElementWriter by parent {
+    override val context: ElementContext = parent.context.child()
 }
 
-fun ElementWriter.split(): ElementWriter = Split(this)
-fun ElementWriter.CanAddScrolling.split(): ElementWriter.CanAddScrolling = Split(this)
-fun ElementWriter.CanAddSizing.split(): ElementWriter.CanAddSizing = Split(this)
-fun ElementWriter.CanAddTheme.split(): ElementWriter.CanAddTheme = Split(this)
-fun ElementWriter.CanAddShownWhen.split(): ElementWriter.CanAddShownWhen = Split(this)
-fun ElementWriter.CanAddWeight.split(): ElementWriter.CanAddWeight = Split(this)
-fun ElementWriter.CanAddAlignment.split(): ElementWriter.CanAddAlignment = Split(this)
-fun ViewWriter.split(): ViewWriter = Split(this)
-
-
-@UnsafeModifier
-inline fun ElementWriter.produceAtMostOneUnsafe(action: ViewWriter.() -> Unit): Element? {
-    var output: Element? = null
-    val writer = object : ElementWriter by this, ViewWriter {
-        @OverrideOnly
-        override fun addChild(element: Element) {
-            if (output != null) throw IllegalStateException("Produced more than one element at this layer, but only one was expected.")
-            this@produceAtMostOneUnsafe.addChild(element)
-            output = element
-        }
-    }
-    action(writer)
-    return output
-}
-
-@UnsafeModifier
-inline fun ElementWriter.produceExactlyOneUnsafe(action: ViewWriter.() -> Unit): Element =
-    produceAtMostOneUnsafe(action) ?: throw IllegalStateException("Produced no elements at this layer, but expected one.")
-
-
-inline fun ViewWriter.produceAtMostOneView(action: ViewWriter.() -> Unit): Element? =
-    @OptIn(UnsafeModifier::class)
-    produceAtMostOneUnsafe(action)
-
-inline fun ViewWriter.produceExactlyOneView(action: ViewWriter.() -> Unit): Element =
-    produceAtMostOneView(action) ?: throw IllegalStateException("Produced no elements at this layer, but expected one.")
-
-
-inline fun ElementWriter.produceAtMostOneElement(action: ElementWriter.() -> Unit): Element? =
-    @OptIn(UnsafeModifier::class)
-    produceAtMostOneUnsafe(action)
-
-inline fun ElementWriter.produceExactlyOneElement(action: ElementWriter.() -> Unit): Element =
-    produceAtMostOneElement(action) ?: throw IllegalStateException("Produced no elements at this layer, but expected one.")
+/** Returns a writer whose next element gets its own [child][ElementContext.child] context. Values it sets stay inside it. */
+public fun ElementWriter.withChildContext(): ElementWriter = WithChildContext(this)
+/** Returns a writer whose next element gets its own [child][ElementContext.child] context. Values it sets stay inside it. */
+public fun ElementWriter.CanAddScrolling.withChildContext(): ElementWriter.CanAddScrolling = WithChildContext(this)
+/** Returns a writer whose next element gets its own [child][ElementContext.child] context. Values it sets stay inside it. */
+public fun ElementWriter.CanAddSizing.withChildContext(): ElementWriter.CanAddSizing = WithChildContext(this)
+/** Returns a writer whose next element gets its own [child][ElementContext.child] context. Values it sets stay inside it. */
+public fun ElementWriter.CanAddTheme.withChildContext(): ElementWriter.CanAddTheme = WithChildContext(this)
+/** Returns a writer whose next element gets its own [child][ElementContext.child] context. Values it sets stay inside it. */
+public fun ElementWriter.CanAddShownWhen.withChildContext(): ElementWriter.CanAddShownWhen = WithChildContext(this)
+/** Returns a writer whose next element gets its own [child][ElementContext.child] context. Values it sets stay inside it. */
+public fun ElementWriter.CanAddWeight.withChildContext(): ElementWriter.CanAddWeight = WithChildContext(this)
+/** Returns a writer whose next element gets its own [child][ElementContext.child] context. Values it sets stay inside it. */
+public fun ElementWriter.CanAddAlignment.withChildContext(): ElementWriter.CanAddAlignment = WithChildContext(this)
+/** Returns a writer whose next element gets its own [child][ElementContext.child] context. Values it sets stay inside it. */
+public fun ViewWriter.withChildContext(): ViewWriter = WithChildContext(this)
 
 
 /**
@@ -83,7 +56,7 @@ inline fun ElementWriter.produceExactlyOneElement(action: ElementWriter.() -> Un
  * added until the writer is used, and they can be re-applied on different elements.
  * */
 @InternalKiteUi
-inline fun <T : ContainerElement> ElementWriter.lazyInjectModifierWriter(crossinline setup: T.() -> Unit = {}, crossinline inject: () -> T): ViewWriter =
+public inline fun <T : ContainerElement> ElementWriter.lazyInjectModifierWriter(crossinline setup: T.() -> Unit = {}, crossinline inject: () -> T): ViewWriter =
     object : ViewWriter, ElementWriter by this {
         var current: T? = null
 

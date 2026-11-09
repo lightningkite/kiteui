@@ -4,18 +4,19 @@ import com.lightningkite.kiteui.models.DialogSemantic
 import com.lightningkite.kiteui.models.Icon
 import com.lightningkite.kiteui.models.ScreenTransitions
 import com.lightningkite.kiteui.views.ElementWriter
-import com.lightningkite.kiteui.views.closePopovers
+import com.lightningkite.kiteui.views.currentPopover
 import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.l2.rawPopover
 import com.lightningkite.kiteui.views.themed
+import com.lightningkite.kiteui.views.ElementContext
 
-actual fun ElementWriter.openBottomSheet(
+public actual fun ElementContext.openBottomSheet(
     halfScreenRatio: Float,
     dim: Boolean,
     view: ElementWriter.CanAddTheme.() -> Unit
 ) {
     // TODO: native bottom sheet
-    context.rawPopover(ScreenTransitions.VerticalSlide) {
+    rawPopover(ScreenTransitions.VerticalSlide) {
         col {
             expanding.space()
             expanding.themed(DialogSemantic).col {
@@ -23,7 +24,7 @@ actual fun ElementWriter.openBottomSheet(
                     expanding.space()
                     button {
                         icon(Icon.close, "close")
-                        onClick { context.closePopovers() }
+                        onClick { context.currentPopover?.close() }
                     }
                 }
                 expanding.view()

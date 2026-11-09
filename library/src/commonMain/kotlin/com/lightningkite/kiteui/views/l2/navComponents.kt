@@ -13,7 +13,7 @@ import com.lightningkite.reactive.lensing.*
 import com.lightningkite.readable.*
 
 
-fun ElementWriter.navGroupColumn(
+public fun ElementWriter.navGroupColumn(
     elements: Reactive<List<NavElement>>,
     onNavigate: suspend () -> Unit = {},
     setup: LinearLayoutElement.() -> Unit = {}
@@ -35,7 +35,7 @@ private fun ElementWriter.CanAddTheme.selectedIfRouteMatches(it: NavLink): Eleme
 
 private fun ContainerElement.navGroupColumnInner(readable: Reactive<List<NavElement>>, onNavigate: suspend () -> Unit = {}) {
     themeChoice += ListSemantic
-    forEach(readable) {
+    renderListExpensive(readable, { this }) {
         fun ViewWriter.display(navElement: NavElement) {
             row {
                 centered.navElementIconAndCountHorizontal(navElement)
@@ -43,7 +43,6 @@ private fun ContainerElement.navGroupColumnInner(readable: Reactive<List<NavElem
                 space(1.0)
             }
         }
-        it.weight?.let { w -> weight(w) }
         when (it) {
             is NavAction -> button {
                 shown = false
@@ -104,7 +103,7 @@ private fun ContainerElement.navGroupColumnInner(readable: Reactive<List<NavElem
     }
 }
 
-fun ElementWriter.navGroupActions(elements: Reactive<List<NavElement>>, setup: ContainingView.() -> Unit = {}): Unit {
+public fun ElementWriter.navGroupActions(elements: Reactive<List<NavElement>>, setup: ContainerElement.() -> Unit = {}): Unit {
     row {
         navGroupActionsInner(elements)
         setup()
@@ -116,7 +115,7 @@ private fun ContainerElement.navGroupActionsInner(readable: Reactive<List<NavEle
         frame {
             centered.icon {
                 ::source { navElement.icon() }
-                ::description { navElement.title() }
+                description = ""
             }
         }
         navElement.count?.let { count ->
@@ -130,7 +129,7 @@ private fun ContainerElement.navGroupActionsInner(readable: Reactive<List<NavEle
         }
     }
     themeChoice += ListSemantic
-    forEach(readable) {
+    renderListExpensive(readable, { this }) {
         when (it) {
             is NavAction -> button {
                 shown = false
@@ -155,7 +154,7 @@ private fun ContainerElement.navGroupActionsInner(readable: Reactive<List<NavEle
             is NavCustom -> frame {
                 shown = false
                 ::shown { it.hidden?.invoke() != true }
-                it.square(this@forEach)
+                it.square(this@frame)
             }
 
             is NavLink -> selectedIfRouteMatches(it).link {
@@ -169,7 +168,7 @@ private fun ContainerElement.navGroupActionsInner(readable: Reactive<List<NavEle
     }
 }
 
-fun ElementWriter.navGroupTop(readable: Reactive<List<NavElement>>, setup: ContainingView.() -> Unit = {}) {
+public fun ElementWriter.navGroupTop(readable: Reactive<List<NavElement>>, setup: ContainerElement.() -> Unit = {}) {
     row {
         navGroupTopInner(readable)
         setup()
@@ -178,7 +177,7 @@ fun ElementWriter.navGroupTop(readable: Reactive<List<NavElement>>, setup: Conta
 
 private fun ContainerElement.navGroupTopInner(readable: Reactive<List<NavElement>>) {
     themeChoice += ListSemantic
-    forEach(readable) {
+    renderListExpensive(readable, { this }) {
         when (it) {
             is NavAction -> button {
                 shown = false
@@ -198,7 +197,7 @@ private fun ContainerElement.navGroupTopInner(readable: Reactive<List<NavElement
                 frame {
                     shown = false
                     ::shown { it.hidden?.invoke() != true }
-                    it.square(this@forEach)
+                    it.square(this@frame)
                 }
             }
 
@@ -207,7 +206,7 @@ private fun ContainerElement.navGroupTopInner(readable: Reactive<List<NavElement
                 ::shown { it.hidden?.invoke() != true }
                 preferredDirection = PopoverPreferredDirection.belowRight
                 opensMenu {
-                    navGroupColumn(remember { it.children() }, { closePopovers() })
+                    navGroupColumn(remember { it.children() }, { context.currentPopover?.close() })
                 }
                 text { ::content { it.title() } }
             }
@@ -223,11 +222,11 @@ private fun ContainerElement.navGroupTopInner(readable: Reactive<List<NavElement
     }
 }
 
-fun ElementWriter.navElementIconAndCount(navElement: NavElement): Unit {
+public fun ElementWriter.navElementIconAndCount(navElement: NavElement): Unit {
     frame {
         centered.icon {
             ::source { navElement.icon() }
-            ::description { navElement.title() }
+            description = ""
         }
         navElement.count?.let { count ->
             align(Align.End, Align.Start).compact.critical.frame {
@@ -242,11 +241,11 @@ fun ElementWriter.navElementIconAndCount(navElement: NavElement): Unit {
     }
 }
 
-fun ElementWriter.navElementIconAndCountHorizontal(navElement: NavElement): Unit {
+public fun ElementWriter.navElementIconAndCountHorizontal(navElement: NavElement): Unit {
     row {
         centered.icon {
             ::source { navElement.icon().copy(width = 1.5.rem, height = 1.5.rem) }
-            ::description { navElement.title() }
+            description = ""
         }
         navElement.count?.let { count ->
             centered.compact.critical.frame {
@@ -261,7 +260,7 @@ fun ElementWriter.navElementIconAndCountHorizontal(navElement: NavElement): Unit
     }
 }
 
-fun ElementWriter.navGroupTabs(readable: Reactive<List<NavElement>>, setup: ContainingView.() -> Unit): Unit {
+public fun ElementWriter.navGroupTabs(readable: Reactive<List<NavElement>>, setup: ContainerElement.() -> Unit): Unit {
     row {
         setup()
         fun ViewWriter.display(navElement: NavElement) {
@@ -271,40 +270,40 @@ fun ElementWriter.navGroupTabs(readable: Reactive<List<NavElement>>, setup: Cont
             }
         }
         themeChoice += ListSemantic
-        forEach(readable) {
+        renderListExpensive(readable, beforeModifier = { expanding }) {
             when (it) {
-                is NavAction -> expanding.button {
+                is NavAction -> button {
                     shown = false
                     ::shown { it.hidden?.invoke() != true }
                     display(it)
                     onClick { it.onSelect() }
                 }
 
-                is NavExternal -> expanding.externalLink {
+                is NavExternal -> externalLink {
                     shown = false
                     ::shown { it.hidden?.invoke() != true }
                     ::to { it.to() }
                     display(it)
                 }
 
-                is NavGroup -> expanding.menuButton {
+                is NavGroup -> menuButton {
                     shown = false
                     ::shown { it.hidden?.invoke() != true }
                     display(it)
                     preferredDirection = PopoverPreferredDirection.aboveCenter
                     opensMenu {
-                        navGroupColumn(remember { it.children() }, { closePopovers() })
+                        navGroupColumn(remember { it.children() }, { context.currentPopover?.close() })
                     }
                 }
 
-                is NavCustom -> expanding.frame {
+                is NavCustom -> frame {
                     shown = false
                     ::shown { it.hidden?.invoke() != true }
                     it.tall(this)
                 }
 
                 is NavLink -> {
-                    expanding.selectedIfRouteMatches(it).link {
+                    selectedIfRouteMatches(it).link {
                         resetsStack = true
                         shown = false
                         ::shown { it.hidden?.invoke() != true }

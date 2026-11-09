@@ -3,9 +3,11 @@ package com.lightningkite.kiteui.views.direct
 import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.OverrideOnly
 import com.lightningkite.kiteui.afterTimeout
+import com.lightningkite.kiteui.models.ImageRemote
 import com.lightningkite.kiteui.models.ImageScaleType
 import com.lightningkite.kiteui.models.ImageSource
 import com.lightningkite.kiteui.models.ThemeDerivation
+import com.lightningkite.kiteui.models.UrlCacheStrategy
 import com.lightningkite.kiteui.views.Element
 import com.lightningkite.kiteui.views.ElementContext
 import com.lightningkite.kiteui.views.NativeElementCommonCode
@@ -17,41 +19,41 @@ import com.lightningkite.reactive.context.*
 import com.lightningkite.reactive.core.*
 import com.lightningkite.reactive.extensions.addAndRunStateListener
 
-class ImageView(private val frame: Frame) : Element by frame {
-    constructor(context: ElementContext) : this(Frame(context))
+public class ImageView(private val frame: Frame) : Element by frame {
+    public constructor(context: ElementContext) : this(Frame(context))
 
-    data class Info(
+    public data class Info(
         val sources: List<ImageSource>,
         val scaleType: ImageScaleType,
         val description: String?
     )
 
-    var info: Info? = null
+    public var info: Info? = null
         set(value) {
             field = value
             refresh()
         }
 
-    var source: ImageSource?
+    public var source: ImageSource?
         get() = info?.sources?.firstOrNull()
         set(value) {
             info = info?.copy(sources = listOfNotNull(value)) ?: Info(listOfNotNull(value), ImageScaleType.Fit, null)
         }
 
-    var scaleType: ImageScaleType
+    public var scaleType: ImageScaleType
         get() = info?.scaleType ?: ImageScaleType.Fit
         set(value) {
             info = info?.copy(scaleType = value) ?: Info(listOf(), value, null)
         }
 
-    var description: String?
+    public var description: String?
         get() = info?.description
         set(value) {
             info = info?.copy(description = value) ?: Info(listOf(), ImageScaleType.Fit, value)
         }
 
     private val _shownInfo = RawReactive<Info?>(ReactiveState(null))
-    val shownInfo: Reactive<Info?> get() = _shownInfo
+    public val shownInfo: Reactive<Info?> get() = _shownInfo
 
     private val spinner = frame.centered.activityIndicator {
         this@ImageView.shownInfo
@@ -61,7 +63,7 @@ class ImageView(private val frame: Frame) : Element by frame {
             .also(::onRemove)
     }
 
-    var showLoadingIndicator: Boolean by spinner::shown
+    public var showLoadingIndicator: Boolean by spinner::shown
 
     private var ready = false
 
@@ -73,15 +75,18 @@ class ImageView(private val frame: Frame) : Element by frame {
     }
 
     private var lastRendered: Info? = null
-    private var lastRender: List<RawImageView>? = null
+
+    /** The views currently showing [lastRendered].  Internal so tests can see what got rendered. */
+    internal var lastRender: List<RawImageView>? = null
+        private set
 
     @OptIn(ExperimentalKiteUi::class)
-    fun refresh() {
+    public fun refresh() {
         if (!ready) return
 
         val info = info
 
-        if (lastRendered == info) return
+        if (showsSameAs(lastRendered, info)) return
 
         lastRender?.forEach {
             if (areAnimationsEnabled) {
@@ -94,7 +99,7 @@ class ImageView(private val frame: Frame) : Element by frame {
 
         lastRendered = info
 
-        if (info == null) {
+        if (info == null || info.sources.isEmpty()) {
             _shownInfo.state = ReactiveState(null)
             spinner.opacity = 0.0
             lastRender = null
@@ -116,16 +121,24 @@ class ImageView(private val frame: Frame) : Element by frame {
                     this@rawImage.state.state().handle(
                         success = {
                             opacity = 1.0
-                            if (view.lastRendered == info) {
+                            if (view.lastRendered === info) {
                                 view._shownInfo.state = ReactiveState(info)
                             }
                         },
                         exception = {
-                            if (view.lastRendered == info) {
-                                view._shownInfo.state = ReactiveState.exception(it)
-                                view.lastRendered = null
-                                if (view.info !== info) {
+                            if (view.lastRendered === info) {
+                                val latestInfo = view.info
+                                if (latestInfo != null && latestInfo != info) {
+                                    // A newer source arrived that we skipped rendering because it
+                                    // showed the same image, but what's on screen failed to load -
+                                    // an expired signature, most likely.  Render the newer one.
+                                    view.lastRendered = null
                                     view.refresh()
+                                } else {
+                                    view._shownInfo.state = ReactiveState.exception(it)
+                                    // Nothing worth keeping is on screen, so let the next source
+                                    // assigned render even if it would otherwise show the same.
+                                    view.lastRendered = null
                                 }
                             }
                         },
@@ -136,5 +149,29 @@ class ImageView(private val frame: Frame) : Element by frame {
         }
     }
 
-    @Deprecated("No longer needed", ReplaceWith("this")) val rView: Element get() = this
+    @Deprecated("No longer needed", ReplaceWith("this")) public val rView: Element get() = this
+
+    public companion object {
+        /**
+         * Whether the views rendered for [rendered] already show [incoming], making a re-render
+         * (and thus a re-download and a fade) pointless.  See [UrlCacheStrategy].
+         */
+        private fun showsSameAs(rendered: Info?, incoming: Info?): Boolean {
+            if (rendered == null || incoming == null) return rendered == incoming
+            return rendered.scaleType == incoming.scaleType &&
+                    rendered.description == incoming.description &&
+                    rendered.sources.size == incoming.sources.size &&
+                    rendered.sources.indices.all { showsSameAs(rendered.sources[it], incoming.sources[it]) }
+        }
+
+        private fun showsSameAs(rendered: ImageSource, incoming: ImageSource): Boolean {
+            if (rendered !is ImageRemote || incoming !is ImageRemote) return rendered == incoming
+            if (rendered.cacheStrategy != incoming.cacheStrategy) return false
+            return when (rendered.cacheStrategy) {
+                UrlCacheStrategy.None -> false
+                UrlCacheStrategy.Full -> rendered.url == incoming.url
+                UrlCacheStrategy.PathOnly -> rendered.url.substringBefore('?') == incoming.url.substringBefore('?')
+            }
+        }
+    }
 }

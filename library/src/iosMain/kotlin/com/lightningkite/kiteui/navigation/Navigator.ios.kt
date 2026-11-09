@@ -1,6 +1,6 @@
 package com.lightningkite.kiteui.navigation
 
-import com.lightningkite.kiteui.ConsoleRoot
+import com.lightningkite.kiteui.Log
 import com.lightningkite.kiteui.views.ElementContext
 import platform.Foundation.NSUserActivity
 
@@ -8,11 +8,11 @@ private var postedLandingUrl: UrlLikePath? = null
 private var lastBoundPageNavigator: PageNavigator? = null
 
 
-actual fun PageNavigator.askForConfirmNavigateAway(): Boolean {
+public actual fun PageNavigator.askForConfirmNavigateAway(): Boolean {
     return true
 }
 
-actual fun PageNavigator.bindToPlatform(context: ElementContext) {
+public actual fun PageNavigator.bindToPlatform(context: ElementContext) {
     lastBoundPageNavigator = this
     val landing = routes.parse(postedLandingUrl ?: UrlLikePath.EMPTY)
     stack.value = listOf(landing ?: routes.fallback)
@@ -22,15 +22,15 @@ actual fun PageNavigator.bindToPlatform(context: ElementContext) {
 // the lateinit ScreenStack.mainRoutes has been initialized, thus the need for postUserActivity() AND handleUserActivity()
 
 // To be called from scene(_:willConnectTo:options:)
-fun postUserActivity(activity: NSUserActivity) {
+public fun postUserActivity(activity: NSUserActivity) {
     postedLandingUrl = activity.webpageUrlLikePath()
-    ConsoleRoot.info("postUserActivity: $postedLandingUrl")
+    Log.info("postUserActivity: $postedLandingUrl")
 }
 
 // To be called from scene(_:continue:)
-fun handleUserActivity(activity: NSUserActivity) {
+public fun handleUserActivity(activity: NSUserActivity) {
     activity.webpageUrlLikePath()?.let { path ->
-        ConsoleRoot.info("handleUserActivity: $path")
+        Log.info("handleUserActivity: $path")
         lastBoundPageNavigator?.let { pageNavigator ->
             pageNavigator.navigate(pageNavigator.routes.parse(path) ?: return)
         }
