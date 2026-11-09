@@ -47,10 +47,10 @@ import com.lightningkite.reactive.core.Signal
 import kotlinx.coroutines.launch
 
 @OptIn(com.lightningkite.kiteui.UnsafeModifier::class)
-actual class MarkdownRichTextEditor actual constructor(context: ElementContext) :
+public actual class MarkdownRichTextEditor actual constructor(context: ElementContext) :
     NativeContainerElementWithAction(context) {
 
-    override val native = SlightlyModifiedLinearLayout(context.activity).apply {
+    override val native: SlightlyModifiedLinearLayout = SlightlyModifiedLinearLayout(context.activity).apply {
         orientation = SimplifiedLinearLayout.VERTICAL
     }
 
@@ -72,11 +72,11 @@ actual class MarkdownRichTextEditor actual constructor(context: ElementContext) 
 
     private var recursive = false
 
-    val currentSelectedRichTextTags = Signal<Set<RichTextTags>>(emptySet())
+    internal val currentSelectedRichTextTags = Signal<Set<RichTextTags>>(emptySet())
 
-    var linkToolbarButton: Element? = null
+    internal var linkToolbarButton: Element? = null
 
-    actual var suggestionHandler: SuggestionHandler? = null
+    public actual var suggestionHandler: SuggestionHandler? = null
 
     private fun modifyIndent(increase: Boolean) {
         val start = nativeEditText.selectionStart
@@ -98,7 +98,7 @@ actual class MarkdownRichTextEditor actual constructor(context: ElementContext) 
     }
 
     // Native Android EditText to handle the typing and spans
-    val nativeEditText = EditText(context.activity).apply {
+    internal val nativeEditText = EditText(context.activity).apply {
         layoutParams = SimplifiedLinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -395,17 +395,17 @@ actual class MarkdownRichTextEditor actual constructor(context: ElementContext) 
 
     }
 
-    actual var hint: String
+    public actual var hint: String
         get() = nativeEditText.hint?.toString() ?: ""
         set(value) {
             nativeEditText.hint = value
         }
 
-    actual val content: MutableReactiveValue<String> = ContentValue()
+    public actual val content: MutableReactiveValue<String> = ContentValue()
 
     // BaseListenable Binder to sync string updates
-    inner class ContentValue : MutableReactiveValue<String>, BaseListenable() {
-        fun update() = invokeAllListeners()
+    internal inner class ContentValue : MutableReactiveValue<String>, BaseListenable() {
+        internal fun update() = invokeAllListeners()
         override var value: String
             get() = serializeToMarkdown(nativeEditText.text)
             set(value) {

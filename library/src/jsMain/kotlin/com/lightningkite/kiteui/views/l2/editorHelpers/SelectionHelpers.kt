@@ -6,23 +6,23 @@ import org.w3c.dom.Range
 import kotlinx.browser.window
 import kotlinx.browser.document
 
-fun MarkdownRichTextEditor.getValidSelection(): dynamic? {
+internal fun MarkdownRichTextEditor.getValidSelection(): dynamic? {
     val selection = window.asDynamic().getSelection()
     return if (selection != null && selection.rangeCount > 0) selection else null
 }
 
-fun MarkdownRichTextEditor.getValidSelectionRange(): dynamic? {
+internal fun MarkdownRichTextEditor.getValidSelectionRange(): dynamic? {
     val selection = getValidSelection() ?: return null
     return selection.getRangeAt(0)
 }
 
-fun MarkdownRichTextEditor.applyRangeToSelection(range: Range) {
+internal fun MarkdownRichTextEditor.applyRangeToSelection(range: Range) {
     val selection = window.asDynamic().getSelection()
     selection.removeAllRanges()
     selection.addRange(range)
 }
 
-fun MarkdownRichTextEditor.traverseUpDOM(startNode: Node?, root: Node?, condition: (Node) -> Boolean): Node? {
+internal fun MarkdownRichTextEditor.traverseUpDOM(startNode: Node?, root: Node?, condition: (Node) -> Boolean): Node? {
     var currentNode = startNode
     while (currentNode != null && currentNode != root) {
         if (condition(currentNode)) {
@@ -33,7 +33,7 @@ fun MarkdownRichTextEditor.traverseUpDOM(startNode: Node?, root: Node?, conditio
     return null
 }
 
-fun MarkdownRichTextEditor.getEffectiveNode(node: Node?): Node? {
+internal fun MarkdownRichTextEditor.getEffectiveNode(node: Node?): Node? {
     return if (node?.nodeType == Node.TEXT_NODE) {
         node.parentNode
     } else {
@@ -41,11 +41,11 @@ fun MarkdownRichTextEditor.getEffectiveNode(node: Node?): Node? {
     }
 }
 
-fun MarkdownRichTextEditor.createAndSetupRange(setup: Range.() -> Unit): Range {
+internal fun MarkdownRichTextEditor.createAndSetupRange(setup: Range.() -> Unit): Range {
     return document.createRange().apply(setup)
 }
 
-fun findFirstTextNode(node: Node?): Text? {
+internal fun findFirstTextNode(node: Node?): Text? {
     if (node?.nodeType == Node.TEXT_NODE) {
         return node as Text
     } else if (node?.nodeType == Node.ELEMENT_NODE) {
@@ -61,7 +61,7 @@ fun findFirstTextNode(node: Node?): Text? {
 }
 
 
-fun MarkdownRichTextEditor.isNodeInsideEditor(domNode: dynamic, editorRoot: HTMLElement): Boolean {
+internal fun MarkdownRichTextEditor.isNodeInsideEditor(domNode: dynamic, editorRoot: HTMLElement): Boolean {
     var currentDomNode = domNode
     while (currentDomNode != null) {
         if (currentDomNode == editorRoot) return true
@@ -70,7 +70,7 @@ fun MarkdownRichTextEditor.isNodeInsideEditor(domNode: dynamic, editorRoot: HTML
     return false
 }
 
-fun MarkdownRichTextEditor.placeCursorAfterElement(element: HTMLElement) {
+internal fun MarkdownRichTextEditor.placeCursorAfterElement(element: HTMLElement) {
     val range = createAndSetupRange {
         setStartAfter(element)
         collapse(true)
@@ -78,7 +78,7 @@ fun MarkdownRichTextEditor.placeCursorAfterElement(element: HTMLElement) {
     applyRangeToSelection(range)
 }
 
-fun MarkdownRichTextEditor.placeCursorInsideElement(element: HTMLElement) {
+internal fun MarkdownRichTextEditor.placeCursorInsideElement(element: HTMLElement) {
     val range = createAndSetupRange {
         selectNodeContents(element)
         collapse(false)
@@ -86,13 +86,13 @@ fun MarkdownRichTextEditor.placeCursorInsideElement(element: HTMLElement) {
     applyRangeToSelection(range)
 }
 
-fun MarkdownRichTextEditor.getTagPositions(html: String): List<Pair<Int, Int>> {
+internal fun MarkdownRichTextEditor.getTagPositions(html: String): List<Pair<Int, Int>> {
     val tagRegex = Regex("""<[^>]+>""")
     val matches = tagRegex.findAll(html)
     return matches.map { Pair(it.range.first, it.range.last) }.toList()
 }
 
-fun MarkdownRichTextEditor.getHtmlAdjustedSelectionRange(element: HTMLElement): Pair<Int, Int>? {
+internal fun MarkdownRichTextEditor.getHtmlAdjustedSelectionRange(element: HTMLElement): Pair<Int, Int>? {
     val selection = getValidSelection() ?: return null
     val range = selection.getRangeAt(0)
     val html = element.innerHTML
@@ -107,7 +107,7 @@ fun MarkdownRichTextEditor.getHtmlAdjustedSelectionRange(element: HTMLElement): 
     return Pair(htmlStart, htmlEnd)
 }
 
-fun MarkdownRichTextEditor.getTextIndex(node: Node, offset: Int, root: HTMLElement): Int {
+internal fun MarkdownRichTextEditor.getTextIndex(node: Node, offset: Int, root: HTMLElement): Int {
     val range = createAndSetupRange {
         selectNodeContents(root)
         setEnd(node, offset)
@@ -115,7 +115,7 @@ fun MarkdownRichTextEditor.getTextIndex(node: Node, offset: Int, root: HTMLEleme
     return range.toString().length
 }
 
-fun MarkdownRichTextEditor.positionAtEnd(node: Node) {
+internal fun MarkdownRichTextEditor.positionAtEnd(node: Node) {
     try {
         val range = when (node.nodeType) {
             Node.TEXT_NODE -> {
@@ -148,7 +148,7 @@ fun MarkdownRichTextEditor.positionAtEnd(node: Node) {
     }
 }
 
-fun MarkdownRichTextEditor.getCleanCursorOffset(): Int {
+internal fun MarkdownRichTextEditor.getCleanCursorOffset(): Int {
     val element = textArea.element as? HTMLElement ?: return 0
     val selection = window.asDynamic().getSelection() ?: return 0
     if (selection.rangeCount == 0) return 0
@@ -162,7 +162,7 @@ fun MarkdownRichTextEditor.getCleanCursorOffset(): Int {
     return textBeforeCursor.replace("\u200B", "").replace("\n", "").length
 }
 
-fun MarkdownRichTextEditor.restoreCursorPosition(targetOffset: Int) {
+internal fun MarkdownRichTextEditor.restoreCursorPosition(targetOffset: Int) {
     val element = textArea.element as? HTMLElement ?: return
     val selection = window.asDynamic().getSelection() ?: return
     val range = document.createRange()
@@ -200,7 +200,7 @@ fun MarkdownRichTextEditor.restoreCursorPosition(targetOffset: Int) {
     }
 }
 
-fun MarkdownRichTextEditor.restoreCleanCursorOffset(targetOffset: Int) {
+internal fun MarkdownRichTextEditor.restoreCleanCursorOffset(targetOffset: Int) {
     val element = textArea.element as? HTMLElement ?: return
     val selection = window.asDynamic().getSelection() ?: return
     val range = document.createRange()
@@ -250,7 +250,7 @@ fun MarkdownRichTextEditor.restoreCleanCursorOffset(targetOffset: Int) {
     }
 }
 
-fun MarkdownRichTextEditor.isSelectionInsideTag(tagName: String): Boolean {
+internal fun MarkdownRichTextEditor.isSelectionInsideTag(tagName: String): Boolean {
     val selection = getValidSelection() ?: return false
 
     if (isInNodeType(selection, tagName)) return true
@@ -268,7 +268,7 @@ fun MarkdownRichTextEditor.isSelectionInsideTag(tagName: String): Boolean {
     return false
 }
 
-fun MarkdownRichTextEditor.focusAndPositionCursor(element: HTMLElement) {
+internal fun MarkdownRichTextEditor.focusAndPositionCursor(element: HTMLElement) {
     try {
         var textNode = findFirstTextNode(element)
 
@@ -287,14 +287,14 @@ fun MarkdownRichTextEditor.focusAndPositionCursor(element: HTMLElement) {
     }
 }
 
-fun MarkdownRichTextEditor.isInNodeType(selection: dynamic, nodeType: String): Boolean {
+internal fun MarkdownRichTextEditor.isInNodeType(selection: dynamic, nodeType: String): Boolean {
     val startNode = getEffectiveNode(selection?.anchorNode)
     return traverseUpDOM(startNode, textArea.element) { node ->
         node.nodeName == nodeType
     } != null
 }
 
-fun MarkdownRichTextEditor.moveCursorOutsideTag(tagName: String) {
+internal fun MarkdownRichTextEditor.moveCursorOutsideTag(tagName: String) {
     val selection = getValidSelection() ?: return
     val targetNode = traverseUpDOM(selection.anchorNode, textArea.element) { node ->
         node.nodeName == tagName
@@ -311,7 +311,7 @@ fun MarkdownRichTextEditor.moveCursorOutsideTag(tagName: String) {
     applyRangeToSelection(range)
 }
 
-fun MarkdownRichTextEditor.containsEntireSelection(node: Node, range: dynamic): Boolean {
+internal fun MarkdownRichTextEditor.containsEntireSelection(node: Node, range: dynamic): Boolean {
     val nodeRange = createAndSetupRange {
         selectNodeContents(node)
     }
@@ -320,7 +320,7 @@ fun MarkdownRichTextEditor.containsEntireSelection(node: Node, range: dynamic): 
             nodeRange.compareBoundaryPoints(Range.END_TO_END, range) >= 0
 }
 
-fun MarkdownRichTextEditor.adjustIndexForTags(
+internal fun MarkdownRichTextEditor.adjustIndexForTags(
     textIndex: Int,
     tagPositions: List<Pair<Int, Int>>
 ): Int {

@@ -16,10 +16,10 @@ import platform.UIKit.*
 import platform.darwin.NSObject
 
 @OptIn(com.lightningkite.kiteui.UnsafeModifier::class)
-actual class MarkdownRichTextEditor actual constructor(context: ElementContext) :
+public actual class MarkdownRichTextEditor actual constructor(context: ElementContext) :
     NativeContainerElementWithAction(context) {
 
-    override val native = UIStackView().apply {
+    override val native: UIStackView = UIStackView().apply {
         axis = UILayoutConstraintAxisVertical
         alignment = UIStackViewAlignmentFill
         distribution = UIStackViewDistributionFill
@@ -33,14 +33,14 @@ actual class MarkdownRichTextEditor actual constructor(context: ElementContext) 
     }
 
     private var recursive = false
-    val currentSelectedRichTextTags = Signal<Set<RichTextTags>>(emptySet())
+    internal val currentSelectedRichTextTags = Signal<Set<RichTextTags>>(emptySet())
 
-    var linkToolbarButton: Element? = null
+    internal var linkToolbarButton: Element? = null
 
-    actual var suggestionHandler: SuggestionHandler? = null
+    public actual var suggestionHandler: SuggestionHandler? = null
 
     // Native iOS UITextView
-    val nativeTextView = UITextView().apply {
+    internal val nativeTextView = UITextView().apply {
         font = UIFont.systemFontOfSize(UIFont.systemFontSize)
         allowsEditingTextAttributes = true
         backgroundColor = UIColor.clearColor
@@ -66,17 +66,17 @@ actual class MarkdownRichTextEditor actual constructor(context: ElementContext) 
     }
 
     @ObjCAction
-    fun swipeRight(sender: UISwipeGestureRecognizer) {
+    internal fun swipeRight(sender: UISwipeGestureRecognizer) {
         modifyIndent(true)
     }
 
     @ObjCAction
-    fun swipeLeft(sender: UISwipeGestureRecognizer) {
+    internal fun swipeLeft(sender: UISwipeGestureRecognizer) {
         modifyIndent(false)
     }
 
     @ObjCAction
-    fun handleLinkTap(sender: UITapGestureRecognizer) {
+    internal fun handleLinkTap(sender: UITapGestureRecognizer) {
         if (sender.state != UIGestureRecognizerStateEnded) return
         val offset = nativeTextView.offsetFromPosition(
             nativeTextView.beginningOfDocument,
@@ -343,17 +343,17 @@ actual class MarkdownRichTextEditor actual constructor(context: ElementContext) 
         }
 
         addChild(object : NativeElement(context) {
-            override val native = this@MarkdownRichTextEditor.nativeTextView
+            override val native: UITextView = this@MarkdownRichTextEditor.nativeTextView
         })
     }
 
-    actual var hint: String = ""
+    public actual var hint: String = ""
     // Note: iOS UITextView doesn't support hint natively. Handled via placeholder labels in custom implementations.
 
-    actual val content: MutableReactiveValue<String> = ContentValue()
+    public actual val content: MutableReactiveValue<String> = ContentValue()
 
-    inner class ContentValue : MutableReactiveValue<String>, BaseListenable() {
-        fun update() = invokeAllListeners()
+    internal inner class ContentValue : MutableReactiveValue<String>, BaseListenable() {
+        internal fun update() = invokeAllListeners()
         override var value: String
             get() = serializeToMarkdown(nativeTextView.attributedText)
             set(value) {

@@ -32,7 +32,7 @@ private fun MarkdownRichTextEditor.safeExecute(operation: String, block: () -> U
 }
 
 
-fun MarkdownRichTextEditor.unwrapTag(tagName: String) {
+internal fun MarkdownRichTextEditor.unwrapTag(tagName: String) {
     val selection = getValidSelection() ?: return
     val currentNode = getEffectiveNode(selection.anchorNode)
 
@@ -50,7 +50,7 @@ fun MarkdownRichTextEditor.unwrapTag(tagName: String) {
     }
 }
 
-fun MarkdownRichTextEditor.unwrapPartialElement(targetElement: HTMLElement, tagName: String, range: dynamic) {
+internal fun MarkdownRichTextEditor.unwrapPartialElement(targetElement: HTMLElement, tagName: String, range: dynamic) {
     val parent = targetElement.parentNode ?: return
 
     try {
@@ -117,7 +117,7 @@ fun MarkdownRichTextEditor.unwrapPartialElement(targetElement: HTMLElement, tagN
     }
 }
 
-fun MarkdownRichTextEditor.unwrapTagForSelection(tagName: String, selectionRange: dynamic) {
+internal fun MarkdownRichTextEditor.unwrapTagForSelection(tagName: String, selectionRange: dynamic) {
     val selection = getValidSelection() ?: return
     val selectedText = selection.toString()
 
@@ -143,7 +143,7 @@ fun MarkdownRichTextEditor.unwrapTagForSelection(tagName: String, selectionRange
     }
 }
 
-fun MarkdownRichTextEditor.unwrapElement(element: HTMLElement, selection: dynamic) {
+internal fun MarkdownRichTextEditor.unwrapElement(element: HTMLElement, selection: dynamic) {
     val parent = element.parentNode ?: return
     val fragment = document.createDocumentFragment()
     val originalText = element.textContent ?: ""
@@ -183,7 +183,7 @@ fun MarkdownRichTextEditor.unwrapElement(element: HTMLElement, selection: dynami
 }
 
 
-fun MarkdownRichTextEditor.positionCursorAfterUnwrap(parent: Node, element: HTMLElement, selection: dynamic) {
+internal fun MarkdownRichTextEditor.positionCursorAfterUnwrap(parent: Node, element: HTMLElement, selection: dynamic) {
     safeExecute("positioning cursor after unwrap") {
         val range = document.createRange()
 
@@ -215,7 +215,7 @@ fun MarkdownRichTextEditor.positionCursorAfterUnwrap(parent: Node, element: HTML
     }
 }
 
-suspend fun MarkdownRichTextEditor.updateSelectedRichTextTag() {
+internal suspend fun MarkdownRichTextEditor.updateSelectedRichTextTag() {
     val selection = getValidSelection() ?: return
     val range = selection.getRangeAt(0)
     val detectedTags = mutableSetOf<RichTextTags>()
@@ -249,7 +249,7 @@ suspend fun MarkdownRichTextEditor.updateSelectedRichTextTag() {
     updateTagsIfChanged(detectedTags)
 }
 
-fun MarkdownRichTextEditor.detectTagsForCollapsedSelection(anchorNode: Node?, detectedTags: MutableSet<RichTextTags>) {
+internal fun MarkdownRichTextEditor.detectTagsForCollapsedSelection(anchorNode: Node?, detectedTags: MutableSet<RichTextTags>) {
     traverseUpDOM(anchorNode, textArea.element) { node ->
         getTagForNode(node)?.let { tag ->
             detectedTags.add(tag)
@@ -258,7 +258,7 @@ fun MarkdownRichTextEditor.detectTagsForCollapsedSelection(anchorNode: Node?, de
     }
 }
 
-fun MarkdownRichTextEditor.detectTagsForRangeSelection(range: dynamic, detectedTags: MutableSet<RichTextTags>) {
+internal fun MarkdownRichTextEditor.detectTagsForRangeSelection(range: dynamic, detectedTags: MutableSet<RichTextTags>) {
     val commonAncestor = getEffectiveNode(range.commonAncestorContainer)
 
     traverseUpDOM(commonAncestor, textArea.element) { ancestor ->
@@ -274,7 +274,7 @@ fun MarkdownRichTextEditor.detectTagsForRangeSelection(range: dynamic, detectedT
     detectTagsForIntersectingSelection(range, detectedTags)
 }
 
-fun MarkdownRichTextEditor.detectTagsForPartialSelection(
+internal fun MarkdownRichTextEditor.detectTagsForPartialSelection(
     range: dynamic,
     commonAncestor: Node?,
     detectedTags: MutableSet<RichTextTags>
@@ -313,7 +313,7 @@ fun MarkdownRichTextEditor.detectTagsForPartialSelection(
     }
 }
 
-fun MarkdownRichTextEditor.detectTagsForIntersectingSelection(
+internal fun MarkdownRichTextEditor.detectTagsForIntersectingSelection(
     range: dynamic,
     detectedTags: MutableSet<RichTextTags>
 ) {
@@ -332,7 +332,7 @@ fun MarkdownRichTextEditor.detectTagsForIntersectingSelection(
     }
 }
 
-fun MarkdownRichTextEditor.doesElementIntersectWithSelection(element: HTMLElement, selectionRange: dynamic): Boolean {
+internal fun MarkdownRichTextEditor.doesElementIntersectWithSelection(element: HTMLElement, selectionRange: dynamic): Boolean {
     try {
         val elementRange = document.createRange()
         elementRange.selectNodeContents(element)
@@ -354,13 +354,13 @@ fun MarkdownRichTextEditor.doesElementIntersectWithSelection(element: HTMLElemen
     }
 }
 
-suspend fun MarkdownRichTextEditor.updateTagsIfChanged(detectedTags: Set<RichTextTags>) {
+internal suspend fun MarkdownRichTextEditor.updateTagsIfChanged(detectedTags: Set<RichTextTags>) {
     if (currentSelectedRichTextTags.invoke() != detectedTags) {
         currentSelectedRichTextTags.set(detectedTags)
     }
 }
 
-fun MarkdownRichTextEditor.getTagForNode(node: Node?): RichTextTags? {
+internal fun MarkdownRichTextEditor.getTagForNode(node: Node?): RichTextTags? {
     return when (node?.nodeName) {
         "H1" -> RichTextTags.HEADER1
         "H2" -> RichTextTags.HEADER2
@@ -388,7 +388,7 @@ fun MarkdownRichTextEditor.getTagForNode(node: Node?): RichTextTags? {
     }
 }
 
-fun MarkdownRichTextEditor.getListItemTag(listItemNode: Node): RichTextTags? {
+internal fun MarkdownRichTextEditor.getListItemTag(listItemNode: Node): RichTextTags? {
     return when (listItemNode.parentNode?.nodeName) {
         "UL" -> RichTextTags.UNORDERED_LIST
         "OL" -> RichTextTags.ORDERED_LIST
@@ -396,14 +396,14 @@ fun MarkdownRichTextEditor.getListItemTag(listItemNode: Node): RichTextTags? {
     }
 }
 
-fun MarkdownRichTextEditor.findParentNode(selection: dynamic, nodeType: String): HTMLElement? {
+internal fun MarkdownRichTextEditor.findParentNode(selection: dynamic, nodeType: String): HTMLElement? {
     val startNode = getEffectiveNode(selection?.anchorNode)
     return traverseUpDOM(startNode, textArea.element) { node ->
         node.nodeName == nodeType
     } as? HTMLElement
 }
 
-fun MarkdownRichTextEditor.insertHtmlElement(tagName: String) {
+internal fun MarkdownRichTextEditor.insertHtmlElement(tagName: String) {
     val editorRootElement = textArea.element as? HTMLElement ?: return
 
     val selection = getValidSelection() ?: return
@@ -445,7 +445,7 @@ fun MarkdownRichTextEditor.insertHtmlElement(tagName: String) {
     insertNewHtmlElement(tagName, selectionRange, editorRootElement)
 }
 
-fun MarkdownRichTextEditor.handleExistingTag(tagName: String, upperCaseTagName: String, selectionRange: dynamic) {
+internal fun MarkdownRichTextEditor.handleExistingTag(tagName: String, upperCaseTagName: String, selectionRange: dynamic) {
     val isInlineFormattingTag = tagName.lowercase() in setOf("strong", "b", "em", "i", "u", "s", "del", "sup", "sub")
 
     if (isInlineFormattingTag && selectionRange.collapsed) {
@@ -456,7 +456,7 @@ fun MarkdownRichTextEditor.handleExistingTag(tagName: String, upperCaseTagName: 
     }
 }
 
-fun MarkdownRichTextEditor.insertNewHtmlElement(
+internal fun MarkdownRichTextEditor.insertNewHtmlElement(
     tagName: String,
     selectionRange: dynamic,
     editorRootElement: HTMLElement
@@ -475,13 +475,13 @@ fun MarkdownRichTextEditor.insertNewHtmlElement(
     }
 }
 
-fun MarkdownRichTextEditor.insertElementForCollapsedSelection(element: HTMLElement, range: dynamic) {
+internal fun MarkdownRichTextEditor.insertElementForCollapsedSelection(element: HTMLElement, range: dynamic) {
     element.appendChild(document.createTextNode(ZERO_WIDTH_SPACE))
     range.insertNode(element)
     placeCursorInsideElement(element)
 }
 
-fun MarkdownRichTextEditor.insertElementForRangeSelection(element: HTMLElement, range: dynamic) {
+internal fun MarkdownRichTextEditor.insertElementForRangeSelection(element: HTMLElement, range: dynamic) {
     if (range.collapsed) return
     val content = range.extractContents()
     element.appendChild(content)
@@ -495,7 +495,7 @@ fun MarkdownRichTextEditor.insertElementForRangeSelection(element: HTMLElement, 
     sel?.addRange(selectionRange)
 }
 
-fun MarkdownRichTextEditor.updateCursorAndTags(editorRootElement: HTMLElement) {
+internal fun MarkdownRichTextEditor.updateCursorAndTags(editorRootElement: HTMLElement) {
     window.setTimeout({
         cursorIndex = getHtmlAdjustedSelectionRange(editorRootElement)
         launch { updateSelectedRichTextTag() }
@@ -504,7 +504,7 @@ fun MarkdownRichTextEditor.updateCursorAndTags(editorRootElement: HTMLElement) {
 
 
 // FIXED: Changed childNodes[i] syntax to use native browser DOM .item(i)
-fun MarkdownRichTextEditor.findNestedList(listItem: HTMLElement): HTMLElement? {
+internal fun MarkdownRichTextEditor.findNestedList(listItem: HTMLElement): HTMLElement? {
     for (i in 0 until listItem.childNodes.length) {
         val child = listItem.childNodes.item(i)
         if (child?.nodeType == Node.ELEMENT_NODE && (child.nodeName == "UL" || child.nodeName == "OL")) {
@@ -514,25 +514,25 @@ fun MarkdownRichTextEditor.findNestedList(listItem: HTMLElement): HTMLElement? {
     return null
 }
 
-fun MarkdownRichTextEditor.createEmptyListItem(): HTMLElement {
+internal fun MarkdownRichTextEditor.createEmptyListItem(): HTMLElement {
     val listItem = document.createElement("li") as HTMLElement
     listItem.appendChild(document.createTextNode("\u200B"))
     return listItem
 }
 
-fun MarkdownRichTextEditor.ensureElementHasContent(element: HTMLElement) {
+internal fun MarkdownRichTextEditor.ensureElementHasContent(element: HTMLElement) {
     if (element.childNodes.length == 0 || element.textContent?.trim()?.isEmpty() == true) {
         element.appendChild(document.createTextNode("\u200B"))
     }
 }
 
-fun MarkdownRichTextEditor.moveAllChildren(source: HTMLElement, target: HTMLElement) {
+internal fun MarkdownRichTextEditor.moveAllChildren(source: HTMLElement, target: HTMLElement) {
     while (source.firstChild != null) {
         target.appendChild(source.firstChild!!)
     }
 }
 
-fun MarkdownRichTextEditor.getOrCreateNestedList(listItem: HTMLElement, listType: String): HTMLElement {
+internal fun MarkdownRichTextEditor.getOrCreateNestedList(listItem: HTMLElement, listType: String): HTMLElement {
     return findNestedList(listItem) ?: run {
         val nestedList = document.createElement(listType) as HTMLElement
         listItem.appendChild(nestedList)
@@ -540,13 +540,13 @@ fun MarkdownRichTextEditor.getOrCreateNestedList(listItem: HTMLElement, listType
     }
 }
 
-fun MarkdownRichTextEditor.removeListIfEmpty(listElement: HTMLElement, parentElement: HTMLElement) {
+internal fun MarkdownRichTextEditor.removeListIfEmpty(listElement: HTMLElement, parentElement: HTMLElement) {
     if (listElement.childNodes.length == 0) {
         parentElement.removeChild(listElement)
     }
 }
 
-fun MarkdownRichTextEditor.updateCursorTracking() {
+internal fun MarkdownRichTextEditor.updateCursorTracking() {
     val element = textArea.element as? HTMLElement
     if (element != null) {
         cursorIndex = getHtmlAdjustedSelectionRange(element)
@@ -556,7 +556,7 @@ fun MarkdownRichTextEditor.updateCursorTracking() {
     }
 }
 
-fun MarkdownRichTextEditor.setCursorPosition(selection: dynamic, range: Range) {
+internal fun MarkdownRichTextEditor.setCursorPosition(selection: dynamic, range: Range) {
     try {
         selection.removeAllRanges()
         selection.addRange(range)
@@ -566,7 +566,7 @@ fun MarkdownRichTextEditor.setCursorPosition(selection: dynamic, range: Range) {
 }
 
 
-fun MarkdownRichTextEditor.isSelectionInsideElement(selection: dynamic, element: HTMLElement): Boolean {
+internal fun MarkdownRichTextEditor.isSelectionInsideElement(selection: dynamic, element: HTMLElement): Boolean {
     val anchorNode = selection.anchorNode
     var node: dynamic = anchorNode
     while (node != null) {
@@ -576,7 +576,7 @@ fun MarkdownRichTextEditor.isSelectionInsideElement(selection: dynamic, element:
     return false
 }
 
-fun MarkdownRichTextEditor.outdentListItem(context: MarkdownRichTextEditor.ListContext) {
+internal fun MarkdownRichTextEditor.outdentListItem(context: MarkdownRichTextEditor.ListContext) {
     val listItem = context.listItem
     val listElement = context.listElement
 
@@ -596,7 +596,7 @@ fun MarkdownRichTextEditor.outdentListItem(context: MarkdownRichTextEditor.ListC
 }
 
 
-fun MarkdownRichTextEditor.createSublist(context: MarkdownRichTextEditor.ListContext) {
+internal fun MarkdownRichTextEditor.createSublist(context: MarkdownRichTextEditor.ListContext) {
     val listItem = context.listItem
     val listElement = context.listElement
 
@@ -632,7 +632,7 @@ fun MarkdownRichTextEditor.createSublist(context: MarkdownRichTextEditor.ListCon
     }
 }
 
-fun MarkdownRichTextEditor.getListContext(selection: dynamic): MarkdownRichTextEditor.ListContext? {
+internal fun MarkdownRichTextEditor.getListContext(selection: dynamic): MarkdownRichTextEditor.ListContext? {
     if (selection == null || selection.rangeCount == 0) return null
 
     var currentNode = selection.anchorNode
@@ -668,7 +668,7 @@ fun MarkdownRichTextEditor.getListContext(selection: dynamic): MarkdownRichTextE
 }
 
 
-fun MarkdownRichTextEditor.handleExitList(listItem: HTMLElement, listElement: HTMLElement) {
+internal fun MarkdownRichTextEditor.handleExitList(listItem: HTMLElement, listElement: HTMLElement) {
     val newParagraph = document.createElement("p")
     newParagraph.appendChild(document.createElement("br"))
 
@@ -683,7 +683,7 @@ fun MarkdownRichTextEditor.handleExitList(listItem: HTMLElement, listElement: HT
 }
 
 // FIXED: Changed two instances of childNodes[i] syntax to use .item(i)
-fun MarkdownRichTextEditor.handleFormattedCursorPositioning(
+internal fun MarkdownRichTextEditor.handleFormattedCursorPositioning(
     newListItem: HTMLElement,
     formattingElements: List<HTMLElement>,
     selection: dynamic
@@ -728,7 +728,7 @@ fun MarkdownRichTextEditor.handleFormattedCursorPositioning(
     setCursorPosition(selection, newRange)
 }
 
-fun MarkdownRichTextEditor.handleEnterInListContext(context: MarkdownRichTextEditor.ListContext) {
+internal fun MarkdownRichTextEditor.handleEnterInListContext(context: MarkdownRichTextEditor.ListContext) {
     val listItem = context.listItem
     val listElement = context.listElement
     val formattingElements = context.formattingElements
@@ -794,7 +794,7 @@ fun MarkdownRichTextEditor.handleEnterInListContext(context: MarkdownRichTextEdi
 }
 
 
-fun MarkdownRichTextEditor.findListElements(selection: dynamic): Pair<HTMLElement?, HTMLElement?> {
+internal fun MarkdownRichTextEditor.findListElements(selection: dynamic): Pair<HTMLElement?, HTMLElement?> {
     var currentNode = selection.anchorNode
 
     if (currentNode?.nodeType == Node.TEXT_NODE) {
@@ -817,7 +817,7 @@ fun MarkdownRichTextEditor.findListElements(selection: dynamic): Pair<HTMLElemen
     return Pair(listItem, listContainer)
 }
 
-fun MarkdownRichTextEditor.unwrapList() {
+internal fun MarkdownRichTextEditor.unwrapList() {
     val selection = getValidSelection() ?: return
     val (listItem, listContainer) = findListElements(selection)
 
@@ -854,7 +854,7 @@ fun MarkdownRichTextEditor.unwrapList() {
     }
 }
 
-fun MarkdownRichTextEditor.createAndInsertList(
+internal fun MarkdownRichTextEditor.createAndInsertList(
     ordered: Boolean,
     range: Range,
     blockElement: HTMLElement?,
@@ -884,7 +884,7 @@ fun MarkdownRichTextEditor.createAndInsertList(
     }
 }
 
-fun MarkdownRichTextEditor.insertList(ordered: Boolean = false) {
+internal fun MarkdownRichTextEditor.insertList(ordered: Boolean = false) {
     val element = textArea.element as? HTMLElement ?: return
     val selection = getValidSelection() ?: return
 
@@ -926,7 +926,7 @@ fun MarkdownRichTextEditor.insertList(ordered: Boolean = false) {
 }
 
 
-fun MarkdownRichTextEditor.switchListRoot(toOrdered: Boolean) {
+internal fun MarkdownRichTextEditor.switchListRoot(toOrdered: Boolean) {
     val editorRoot = textArea.element as? HTMLElement ?: return
     var listContainer: HTMLElement? = null
 
@@ -968,7 +968,7 @@ fun MarkdownRichTextEditor.switchListRoot(toOrdered: Boolean) {
 }
 
 
-fun MarkdownRichTextEditor.openLinkEditor(existingLink: HTMLElement? = null) {
+internal fun MarkdownRichTextEditor.openLinkEditor(existingLink: HTMLElement? = null) {
     val btn: Element = linkToolbarButton ?: return
     val editorRootElement = textArea.element as? HTMLElement ?: return
 
@@ -1146,7 +1146,7 @@ fun MarkdownRichTextEditor.openLinkEditor(existingLink: HTMLElement? = null) {
     }
 }
 
-fun MarkdownRichTextEditor.replaceTagWith(element: HTMLElement, newTagName: String) {
+internal fun MarkdownRichTextEditor.replaceTagWith(element: HTMLElement, newTagName: String) {
     safeExecute("replacing header tag") {
         val newElement = document.createElement(newTagName) as HTMLElement
 

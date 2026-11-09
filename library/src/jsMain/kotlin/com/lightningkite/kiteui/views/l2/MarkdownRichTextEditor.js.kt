@@ -29,7 +29,7 @@ import kotlin.js.json
 
 
 @OptIn(UnsafeModifier::class)
-actual class MarkdownRichTextEditor actual constructor(context: ElementContext) :
+public actual class MarkdownRichTextEditor actual constructor(context: ElementContext) :
     NativeContainerElementWithAction(context) {
     internal val ZERO_WIDTH_SPACE = "\u200B"
     internal val FORMATTING_TAGS =
@@ -41,28 +41,28 @@ actual class MarkdownRichTextEditor actual constructor(context: ElementContext) 
 
     internal var isProcessingEnter = false
 
-    var cursorIndex: Pair<Int, Int>? = null
+    internal var cursorIndex: Pair<Int, Int>? = null
 
-    var currentTrigger: String? = null
-    var currentQuery: String = ""
+    internal var currentTrigger: String? = null
+    internal var currentQuery: String = ""
 
-    val isOrderedList = Signal(false)
-    val _listOnly = Signal(false)
+    internal val isOrderedList = Signal(false)
+    internal val _listOnly = Signal(false)
 
-    var suggestionPopup: Element? = null
-    var suggestionStartPosition: Int = 0
-    var currentSuggestions: List<String> = emptyList()
-    var selectedSuggestionIndex: Int = 0
-    var isSuggestionActive: Boolean = false
-    var documentClickListener: ((Event) -> Unit)? = null
+    internal var suggestionPopup: Element? = null
+    internal var suggestionStartPosition: Int = 0
+    internal var currentSuggestions: List<String> = emptyList()
+    internal var selectedSuggestionIndex: Int = 0
+    internal var isSuggestionActive: Boolean = false
+    internal var documentClickListener: ((Event) -> Unit)? = null
 
-    var linkToolbarButton: com.lightningkite.kiteui.views.Element? = null
+    internal var linkToolbarButton: com.lightningkite.kiteui.views.Element? = null
 
-    var isListeningForSuggestions = false
+    internal var isListeningForSuggestions = false
 
-    val currentSelectedRichTextTags = Signal<Set<RichTextTags>>(emptySet())
+    internal val currentSelectedRichTextTags = Signal<Set<RichTextTags>>(emptySet())
 
-    fun modifyIndent(increase: Boolean) {
+    internal fun modifyIndent(increase: Boolean) {
         val doc = window.document.asDynamic()
         if (increase) {
             doc.execCommand("indent", false, null)
@@ -72,7 +72,7 @@ actual class MarkdownRichTextEditor actual constructor(context: ElementContext) 
         notifyContentChanged()
     }
 
-    val htmlToMarkdownProcessor = TurndownService(
+    internal val htmlToMarkdownProcessor = TurndownService(
         json(
             "headingStyle" to "atx",
             "emDelimiter" to "*",
@@ -292,7 +292,7 @@ actual class MarkdownRichTextEditor actual constructor(context: ElementContext) 
 
     internal var savedSelectionRange: dynamic = null
 
-    val textArea = FutureElement().apply {
+    internal val textArea = FutureElement().apply {
         tag = "div"
         setAttribute("contenteditable", "true")
         setStyleProperty("min-height", "3rem")
@@ -302,22 +302,22 @@ actual class MarkdownRichTextEditor actual constructor(context: ElementContext) 
         setStyleProperty("overflow-y", "auto")
         native.appendChild(this)
     }
-    actual var hint: String = ""
+    public actual var hint: String = ""
         set(value) {
             field = value
             textArea.setAttribute("data-placeholder", value)
         }
 
-    var lastEnterInPreTime: Double = 0.0
+    internal var lastEnterInPreTime: Double = 0.0
 
-    data class ListContext(
+    internal data class ListContext(
         val listItem: HTMLElement,
         val listElement: HTMLElement,
         val formattingElements: List<HTMLElement>,
         val selection: dynamic
     )
 
-    actual val content: MutableReactiveValue<String> = object : MutableReactiveValue<String>, BaseListenable() {
+    public actual val content: MutableReactiveValue<String> = object : MutableReactiveValue<String>, BaseListenable() {
         init {
             invokeContentListeners = { invokeAllListeners() }
 
@@ -630,5 +630,5 @@ actual class MarkdownRichTextEditor actual constructor(context: ElementContext) 
             }
     }
 
-    actual var suggestionHandler: SuggestionHandler? = null
+    public actual var suggestionHandler: SuggestionHandler? = null
 }

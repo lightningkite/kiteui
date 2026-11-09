@@ -14,7 +14,7 @@ import org.w3c.dom.asList
 import org.w3c.dom.events.Event
 
 
-fun MarkdownRichTextEditor.isListItemEmpty(listItem: HTMLElement): Boolean {
+internal fun MarkdownRichTextEditor.isListItemEmpty(listItem: HTMLElement): Boolean {
     // 1. Clone the node so we don't mutate the active editor DOM
     val clone = listItem.cloneNode(true) as HTMLElement
 
@@ -31,7 +31,7 @@ fun MarkdownRichTextEditor.isListItemEmpty(listItem: HTMLElement): Boolean {
     return !hasVisibleElements && (text.trim().isEmpty() || text == ZERO_WIDTH_SPACE)
 }
 
-fun MarkdownRichTextEditor.handleEnterInCodeBlock(block: HTMLElement?, event: KeyboardEvent) {
+internal fun MarkdownRichTextEditor.handleEnterInCodeBlock(block: HTMLElement?, event: KeyboardEvent) {
     if (block == null) return
 
     val selection = getValidSelection() ?: return
@@ -47,7 +47,7 @@ fun MarkdownRichTextEditor.handleEnterInCodeBlock(block: HTMLElement?, event: Ke
     insertNewlineInCodeBlock(range, selection)
 }
 
-fun MarkdownRichTextEditor.exitCodeBlockToNewParagraph(block: HTMLElement?) {
+internal fun MarkdownRichTextEditor.exitCodeBlockToNewParagraph(block: HTMLElement?) {
     val newParagraph = createParagraphWithContent()
     block?.parentNode?.insertBefore(newParagraph, block.nextSibling)
     positionCursorInElement(newParagraph, true)
@@ -55,7 +55,7 @@ fun MarkdownRichTextEditor.exitCodeBlockToNewParagraph(block: HTMLElement?) {
     updateEditorState()
 }
 
-fun MarkdownRichTextEditor.insertNewlineInCodeBlock(range: dynamic, selection: dynamic) {
+internal fun MarkdownRichTextEditor.insertNewlineInCodeBlock(range: dynamic, selection: dynamic) {
     val textNode = document.createTextNode("\n")
     range.insertNode(textNode)
     range.setStartAfter(textNode)
@@ -64,14 +64,14 @@ fun MarkdownRichTextEditor.insertNewlineInCodeBlock(range: dynamic, selection: d
     selection.addRange(range)
 }
 
-fun MarkdownRichTextEditor.beforeInput(event: Event) {
+internal fun MarkdownRichTextEditor.beforeInput(event: Event) {
     if (event.asDynamic().inputType == "insertParagraph") {
         event.preventDefault()
         insertParagraphManually()
     }
 }
 
-fun MarkdownRichTextEditor.handleInput(event: Event) {
+internal fun MarkdownRichTextEditor.handleInput(event: Event) {
     val inputType = event.asDynamic().inputType.toString()
     if (inputType in DELETE_INPUT_TYPES) {
         checkAndRemoveEmptyFormattingTags()
@@ -79,7 +79,7 @@ fun MarkdownRichTextEditor.handleInput(event: Event) {
     updateEditorState()
 }
 
-fun MarkdownRichTextEditor.handleClick(event: Event) {
+internal fun MarkdownRichTextEditor.handleClick(event: Event) {
     val linkElement = (event.target as? Node)?.let { target ->
         traverseUpDOM(target, textArea.element) { it.nodeName == "A" } as? HTMLElement
     }
@@ -91,7 +91,7 @@ fun MarkdownRichTextEditor.handleClick(event: Event) {
     updateEditorState()
 }
 
-fun MarkdownRichTextEditor.handleKeyUp(event: Event) {
+internal fun MarkdownRichTextEditor.handleKeyUp(event: Event) {
     event as KeyboardEvent
 
     if (isSuggestionActive && event.key in listOf("ArrowUp", "ArrowDown")) {
@@ -105,29 +105,29 @@ fun MarkdownRichTextEditor.handleKeyUp(event: Event) {
     updateEditorState()
 }
 
-fun MarkdownRichTextEditor.updateCursorPosition() {
+internal fun MarkdownRichTextEditor.updateCursorPosition() {
     cursorIndex = getHtmlAdjustedSelectionRange(textArea.element as HTMLElement)
 }
 
-fun MarkdownRichTextEditor.updateEditorState() {
+internal fun MarkdownRichTextEditor.updateEditorState() {
     launch {
         updateSelectedRichTextTag()
     }
 }
 
-fun MarkdownRichTextEditor.insertParagraphManually() {
+internal fun MarkdownRichTextEditor.insertParagraphManually() {
     // Route mobile/virtual keyboard paragraph insertions to the same robust logic
     handleEnterInRegularContext()
 }
 
-fun MarkdownRichTextEditor.createParagraphWithContent(): HTMLElement {
+internal fun MarkdownRichTextEditor.createParagraphWithContent(): HTMLElement {
     return document.createElement("p").apply {
         appendChild(document.createElement("br"))
     } as HTMLElement
 }
 
 
-fun MarkdownRichTextEditor.positionCursorInElement(element: HTMLElement, atStart: Boolean = true) {
+internal fun MarkdownRichTextEditor.positionCursorInElement(element: HTMLElement, atStart: Boolean = true) {
     val selection = getValidSelection() ?: return
     val newRange = document.createRange()
     newRange.selectNodeContents(element)
@@ -137,7 +137,7 @@ fun MarkdownRichTextEditor.positionCursorInElement(element: HTMLElement, atStart
     selection.addRange(newRange)
 }
 
-fun MarkdownRichTextEditor.handleKeyDown(event: Event) {
+internal fun MarkdownRichTextEditor.handleKeyDown(event: Event) {
     event as KeyboardEvent
 
     if (isSuggestionActive && event.key in listOf("ArrowUp", "ArrowDown", "Escape")) {
@@ -152,30 +152,30 @@ fun MarkdownRichTextEditor.handleKeyDown(event: Event) {
     }
 }
 
-fun MarkdownRichTextEditor.shouldTriggerAction(event: KeyboardEvent): Boolean {
+internal fun MarkdownRichTextEditor.shouldTriggerAction(event: KeyboardEvent): Boolean {
     return event.key == "Enter" && !event.shiftKey && action != null && !isSuggestionActive
 }
 
-fun MarkdownRichTextEditor.shouldHandleTab(event: KeyboardEvent): Boolean {
+internal fun MarkdownRichTextEditor.shouldHandleTab(event: KeyboardEvent): Boolean {
     return event.key == "Tab" && !isSuggestionActive
 }
 
-fun MarkdownRichTextEditor.shouldHandleDelete(event: KeyboardEvent): Boolean {
+internal fun MarkdownRichTextEditor.shouldHandleDelete(event: KeyboardEvent): Boolean {
     return event.key in listOf("Backspace", "Delete")
 }
 
-fun MarkdownRichTextEditor.shouldHandleEnter(event: KeyboardEvent): Boolean {
+internal fun MarkdownRichTextEditor.shouldHandleEnter(event: KeyboardEvent): Boolean {
     return event.key == "Enter" && !isSuggestionActive
 }
 
-fun MarkdownRichTextEditor.handleActionTrigger(event: KeyboardEvent) {
+internal fun MarkdownRichTextEditor.handleActionTrigger(event: KeyboardEvent) {
     action?.startAction(this)
     event.preventDefault()
     textArea.innerHtmlUnsafe = ""
     event.stopImmediatePropagation()
 }
 
-fun MarkdownRichTextEditor.handleTabKey(event: KeyboardEvent) {
+internal fun MarkdownRichTextEditor.handleTabKey(event: KeyboardEvent) {
     val selection = getValidSelection() ?: return
     val listContext = getListContext(selection) ?: return
 
@@ -187,7 +187,7 @@ fun MarkdownRichTextEditor.handleTabKey(event: KeyboardEvent) {
     }
 }
 
-fun MarkdownRichTextEditor.handleDeleteKeys(event: KeyboardEvent) {
+internal fun MarkdownRichTextEditor.handleDeleteKeys(event: KeyboardEvent) {
     val selection = getValidSelection() ?: return
     val range = selection.getRangeAt(0)
     if (range.collapsed) {
@@ -195,7 +195,7 @@ fun MarkdownRichTextEditor.handleDeleteKeys(event: KeyboardEvent) {
     }
 }
 
-fun MarkdownRichTextEditor.handleEnterKey(event: KeyboardEvent) {
+internal fun MarkdownRichTextEditor.handleEnterKey(event: KeyboardEvent) {
     event.preventDefault()
     event.stopPropagation()
 
@@ -214,7 +214,7 @@ fun MarkdownRichTextEditor.handleEnterKey(event: KeyboardEvent) {
     }
 }
 
-fun MarkdownRichTextEditor.exitListToNewParagraph(listContext: MarkdownRichTextEditor.ListContext) {
+internal fun MarkdownRichTextEditor.exitListToNewParagraph(listContext: MarkdownRichTextEditor.ListContext) {
     try {
         val listItem = listContext.listItem
         val listElement = listContext.listElement
@@ -240,7 +240,7 @@ fun MarkdownRichTextEditor.exitListToNewParagraph(listContext: MarkdownRichTextE
     }
 }
 
-fun MarkdownRichTextEditor.positionCursorInNewParagraph(paragraph: HTMLElement) {
+internal fun MarkdownRichTextEditor.positionCursorInNewParagraph(paragraph: HTMLElement) {
     try {
         val selection = getValidSelection() ?: return
         val range = document.createRange()
@@ -254,7 +254,7 @@ fun MarkdownRichTextEditor.positionCursorInNewParagraph(paragraph: HTMLElement) 
     }
 }
 
-fun MarkdownRichTextEditor.handleFormattingTagDeletion(event: KeyboardEvent, range: dynamic) {
+internal fun MarkdownRichTextEditor.handleFormattingTagDeletion(event: KeyboardEvent, range: dynamic) {
     val currentNode = range.startContainer
     if (currentNode.nodeType != Node.TEXT_NODE) return
 
@@ -273,7 +273,7 @@ fun MarkdownRichTextEditor.handleFormattingTagDeletion(event: KeyboardEvent, ran
     }
 }
 
-fun MarkdownRichTextEditor.handleEnterInRegularContext() {
+internal fun MarkdownRichTextEditor.handleEnterInRegularContext() {
     val editorRootElement = textArea.element as? HTMLElement ?: return
     val selection = getValidSelection() ?: return
     val range = selection.getRangeAt(0)
@@ -360,7 +360,7 @@ fun MarkdownRichTextEditor.handleEnterInRegularContext() {
     notifyContentChanged()
 }
 
-fun MarkdownRichTextEditor.findContainingBlockElement(node: Node, editorRoot: HTMLElement): HTMLElement? {
+internal fun MarkdownRichTextEditor.findContainingBlockElement(node: Node, editorRoot: HTMLElement): HTMLElement? {
     var currentNode = if (node.nodeType == Node.TEXT_NODE) node.parentNode else node
 
     while (currentNode != null && currentNode != editorRoot) {
@@ -375,7 +375,7 @@ fun MarkdownRichTextEditor.findContainingBlockElement(node: Node, editorRoot: HT
     return null
 }
 
-fun MarkdownRichTextEditor.handleEnterInList(listItem: HTMLElement?, isShiftEnter: Boolean = false) {
+internal fun MarkdownRichTextEditor.handleEnterInList(listItem: HTMLElement?, isShiftEnter: Boolean = false) {
     if (listItem == null) return
 
     val selection = getValidSelection() ?: return
@@ -398,7 +398,7 @@ fun MarkdownRichTextEditor.handleEnterInList(listItem: HTMLElement?, isShiftEnte
     updateEditorState()
 }
 
-fun MarkdownRichTextEditor.findListParent(listItem: HTMLElement): HTMLElement? {
+internal fun MarkdownRichTextEditor.findListParent(listItem: HTMLElement): HTMLElement? {
     var node = listItem.parentNode
     while (node != null && node != textArea.element) {
         if (node.nodeName in listOf("UL", "OL")) {
@@ -409,7 +409,7 @@ fun MarkdownRichTextEditor.findListParent(listItem: HTMLElement): HTMLElement? {
     return null
 }
 
-fun MarkdownRichTextEditor.createNewListItem(
+internal fun MarkdownRichTextEditor.createNewListItem(
     currentItem: HTMLElement,
     listParent: HTMLElement,
     range: dynamic,
@@ -428,7 +428,7 @@ fun MarkdownRichTextEditor.createNewListItem(
     positionCursorInListItem(newListItem, isShiftEnter, selection)
 }
 
-fun MarkdownRichTextEditor.createFormattedListItem(
+internal fun MarkdownRichTextEditor.createFormattedListItem(
     newListItem: HTMLElement,
     currentItem: HTMLElement,
     selection: dynamic
@@ -445,7 +445,7 @@ fun MarkdownRichTextEditor.createFormattedListItem(
     innerElement.appendChild(document.createTextNode(ZERO_WIDTH_SPACE))
 }
 
-fun MarkdownRichTextEditor.createRegularListItem(newListItem: HTMLElement, range: dynamic, currentItem: HTMLElement) {
+internal fun MarkdownRichTextEditor.createRegularListItem(newListItem: HTMLElement, range: dynamic, currentItem: HTMLElement) {
     if (!range.collapsed) {
         newListItem.appendChild(range.extractContents())
     } else {
@@ -464,7 +464,7 @@ fun MarkdownRichTextEditor.createRegularListItem(newListItem: HTMLElement, range
     }
 }
 
-fun MarkdownRichTextEditor.findFormattingElements(node: Node, listItem: HTMLElement): List<String> {
+internal fun MarkdownRichTextEditor.findFormattingElements(node: Node, listItem: HTMLElement): List<String> {
     val formatTags = mutableListOf<String>()
     var current: Node? = node
 
@@ -481,7 +481,7 @@ fun MarkdownRichTextEditor.findFormattingElements(node: Node, listItem: HTMLElem
     return formatTags
 }
 
-fun MarkdownRichTextEditor.positionCursorInListItem(
+internal fun MarkdownRichTextEditor.positionCursorInListItem(
     newListItem: HTMLElement,
     isShiftEnter: Boolean,
     selection: dynamic
@@ -503,7 +503,7 @@ fun MarkdownRichTextEditor.positionCursorInListItem(
     }
 }
 
-fun MarkdownRichTextEditor.positionCursorInFormattedListItem(newListItem: HTMLElement, newRange: dynamic) {
+internal fun MarkdownRichTextEditor.positionCursorInFormattedListItem(newListItem: HTMLElement, newRange: dynamic) {
     var deepestElement = newListItem.firstChild as HTMLElement
     while (deepestElement.firstChild != null && deepestElement.firstChild!!.nodeType == Node.ELEMENT_NODE) {
         deepestElement = deepestElement.firstChild as HTMLElement

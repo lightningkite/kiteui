@@ -6,7 +6,7 @@ import org.w3c.dom.*
 import kotlinx.browser.document
 import kotlinx.browser.window
 
-fun MarkdownRichTextEditor.isElementEmpty(element: HTMLElement): Boolean {
+internal fun MarkdownRichTextEditor.isElementEmpty(element: HTMLElement): Boolean {
     return element.textContent?.trim()?.isEmpty() == true ||
             element.textContent == ZERO_WIDTH_SPACE ||
             element.innerHTML.trim().isEmpty()
@@ -15,7 +15,7 @@ fun MarkdownRichTextEditor.isElementEmpty(element: HTMLElement): Boolean {
 /**
  * Applies nested formatting elements to a document fragment
  */
-fun MarkdownRichTextEditor.applyFormattingToFragment(fragment: dynamic, formattingElements: List<HTMLElement>) {
+internal fun MarkdownRichTextEditor.applyFormattingToFragment(fragment: dynamic, formattingElements: List<HTMLElement>) {
     if (formattingElements.isEmpty()) return
 
     val (outerElement, innermostElement) = createNestedFormattingElements(formattingElements)
@@ -25,7 +25,7 @@ fun MarkdownRichTextEditor.applyFormattingToFragment(fragment: dynamic, formatti
 /**
  * Removes empty formatting tags from the editor and positions the cursor appropriately
  */
-fun MarkdownRichTextEditor.checkAndRemoveEmptyFormattingTags() {
+internal fun MarkdownRichTextEditor.checkAndRemoveEmptyFormattingTags() {
     val selection = getValidSelection() ?: return
     val range = selection.getRangeAt(0)
 
