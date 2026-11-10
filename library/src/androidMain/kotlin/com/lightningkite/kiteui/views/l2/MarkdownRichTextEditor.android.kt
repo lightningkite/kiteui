@@ -6,6 +6,7 @@ import android.text.Editable
 import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.TextWatcher
+import android.text.style.BackgroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
@@ -56,7 +57,9 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         nativeEditText.setTextColor(theme.theme.foreground.colorInt())
         // Apply a semitransparent foreground color to the hint
         nativeEditText.setHintTextColor(theme.theme.foreground.applyAlpha(0.5f).colorInt())
-
+        // Derived from the foreground so the tint contrasts on both light and dark backgrounds.
+        codeBackground = theme.theme.foreground.applyAlpha(0.15f).colorInt()
+        nativeEditText.text?.let { syncCodeBackground(it) }
     }
 
 
@@ -69,6 +72,10 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         )
 
     private var recursive = false
+
+    // Tint behind code spans so code reads as code even before the monospace font registers;
+    // overwritten from the theme in nativeApplyTheme.
+    private var codeBackground: Int = 0x33000000
 
     internal val currentSelectedRichTextTags = Signal<Set<RichTextTags>>(emptySet())
 
@@ -329,18 +336,41 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                             }
                         }
                     } else {
-                        // Modifier reset
+                        // Modifier reset. Code blocks are the exception: Enter inside one
+                        // continues it onto the new line, the way fenced blocks behave on the
+                        // web, instead of resetting like inline formatting does.
+                        val lineStart0 = if (pos > 0) {
+                            val nl = s.lastIndexOf('\n', pos - 1)
+                            if (nl == -1) 0 else nl + 1
+                        } else 0
+                        // The insert splits the old line at pos into [lineStart0, pos) and
+                        // [pos + 1, lineEnd0); both halves must be code for it to continue.
+                        val lineEnd0 = s.indexOf('\n', pos + 1).let { if (it == -1) s.length else it }
+                        val emptyLine = lineStart0 == pos && lineEnd0 <= pos + 1
+                        val continueCode = if (emptyLine) {
+                            // An armed-but-untyped line carries its mark to the new line; a
+                            // plain empty line must not gain code formatting from Enter.
+                            s.getSpans(pos, pos, TypefaceSpan::class.java).any {
+                                it.family == "monospace" && s.getSpanStart(it) == pos
+                            }
+                        } else {
+                            (lineStart0 == pos || s.isCodeLine(lineStart0, pos)) &&
+                                    (lineEnd0 <= pos + 1 || s.isCodeLine(pos + 1, lineEnd0))
+                        }
+
                         val activeSpans = s.getSpans(pos, pos, Any::class.java)
                         activeSpans.forEach { span ->
                             if (span is StyleSpan || span is StrikethroughSpan || span is TypefaceSpan || span is RelativeSizeSpan) {
                                 val startSpan = s.getSpanStart(span)
-                                if (startSpan == pos) {
+                                val keepForBlock = span is TypefaceSpan && continueCode
+                                when {
                                     // An armed zero-width mark grows to cover the newline when the
-                                    // Enter is inserted; keeping it would light the tag on the new
-                                    // line and serialize as a stray backtick around the newline.
-                                    s.removeSpan(span)
-                                } else if (startSpan != -1 && startSpan < pos) {
-                                    s.setSpan(span, startSpan, pos, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                                    // Enter is inserted; drop it and re-arm on the new line below.
+                                    startSpan == pos && (!keepForBlock || s.getSpanEnd(span) == pos + 1) ->
+                                        s.removeSpan(span)
+                                    startSpan != -1 && startSpan < pos && !keepForBlock ->
+                                        s.setSpan(span, startSpan, pos, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                                    // else: code block formatting survives the Enter untouched.
                                 }
                             }
                         }
@@ -349,15 +379,26 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                         val nextSpans = s.getSpans(pos + 1, pos + 1, Any::class.java)
                         nextSpans.forEach { span ->
                             if (span is StyleSpan || span is StrikethroughSpan || span is TypefaceSpan || span is RelativeSizeSpan) {
-                                if (s.getSpanStart(span) == pos + 1) {
+                                if (s.getSpanStart(span) == pos + 1 && !(span is TypefaceSpan && continueCode)) {
                                     s.removeSpan(span)
                                 }
+                            }
+                        }
+
+                        if (continueCode) {
+                            // The new line must be monospace too, or the block ends here.
+                            val covered = s.getSpans(pos + 1, pos + 1, TypefaceSpan::class.java).any {
+                                it.family == "monospace" && s.getSpanEnd(it) > pos + 1
+                            }
+                            if (!covered) {
+                                s.setSpan(TypefaceSpan("monospace"), pos + 1, pos + 1, Spannable.SPAN_INCLUSIVE_INCLUSIVE)
                             }
                         }
                     }
                 }
                 // The span reset above runs after onTextChanged already refreshed the tags, so
                 // refresh again here or a tag that just reset stays lit until the next keystroke.
+                syncCodeBackground(s)
                 updateSelectedTags()
                 (content as? ContentValue)?.update()
             }
@@ -515,6 +556,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 spannable.setSpan(span, start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
+        syncCodeBackground(spannable)
         updateSelectedTags()
         (content as? ContentValue)?.update()
     }
@@ -727,13 +769,15 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
         val alreadyCode = spannable.isCodeLine(lineStart, lineEnd)
         if (alreadyCode) {
-            spannable.getSpans(lineStart, lineEnd, TypefaceSpan::class.java)
-                .filter {
-                    it.family == "monospace" &&
-                            spannable.getSpanStart(it) >= lineStart &&
-                            spannable.getSpanEnd(it) <= lineEnd
-                }
-                .forEach { spannable.removeSpan(it) }
+            // An empty line has only its own zero-width arm, so query exactly there; a real
+            // line queries its own range (a multi-line block's span still overlaps it, which
+            // is what lets one press turn the whole block off).
+            val candidates = if (lineEnd > lineStart) {
+                spannable.getSpans(lineStart, lineEnd, TypefaceSpan::class.java)
+            } else {
+                spannable.getSpans(lineStart, lineStart, TypefaceSpan::class.java)
+            }
+            candidates.filter { it.family == "monospace" }.forEach { spannable.removeSpan(it) }
         } else if (lineEnd <= lineStart) {
             // Empty line: there is nothing to style yet, so mark the insertion point - the text
             // typed next becomes code instead of the button silently doing nothing.
@@ -742,6 +786,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             spannable.setSpan(TypefaceSpan("monospace"), lineStart, lineEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
 
+        syncCodeBackground(spannable)
         updateSelectedTags()
         (content as? ContentValue)?.update()
     }
@@ -754,6 +799,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
         val spannable = nativeEditText.text ?: return
         val tags = mutableSetOf<RichTextTags>()
+        var monoAtCursor = false
 
         // Grab spans immediately around the cursor
         val spans = spannable.getSpans(start, start, Any::class.java)
@@ -775,7 +821,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 }
 
                 is TypefaceSpan -> {
-                    if (span.family == "monospace") tags.add(RichTextTags.CODE)
+                    if (span.family == "monospace") monoAtCursor = true
                 }
 
                 is URLSpan -> tags.add(RichTextTags.LINK)
@@ -791,9 +837,12 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         if (spannable.lineStartsWith(lineStart, "* ")) tags.add(RichTextTags.UNORDERED_LIST)
         else if (spannable.startsOrderedListAt(lineStart)) tags.add(RichTextTags.ORDERED_LIST)
 
-        // Fully-monospace lines are a fenced code block, unlike inline `code`.
+        // A fully-monospace line is a fenced code block; inline `code` is monospace that does
+        // not fill its line. The two are mutually exclusive so one press never lights both.
         val lineEnd = spannable.indexOf('\n', lineStart).let { if (it == -1) spannable.length else it }
-        if (spannable.isCodeLine(lineStart, lineEnd)) tags.add(RichTextTags.CODE_BLOCK)
+        val isCodeLine = spannable.isCodeLine(lineStart, lineEnd)
+        if (isCodeLine) tags.add(RichTextTags.CODE_BLOCK)
+        if (monoAtCursor && !isCodeLine) tags.add(RichTextTags.CODE)
 
         if (currentSelectedRichTextTags.value != tags) {
             currentSelectedRichTextTags.value = tags
@@ -808,13 +857,36 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
     private fun Editable.isCodeLine(start: Int, until: Int): Boolean =
         if (start < until) {
             (start until until).all { c ->
-                getSpans(c, c + 1, TypefaceSpan::class.java).any { it.family == "monospace" }
+                // Strict coverage: a bare getSpans(c, c + 1) also matches a span that merely
+                // ends at c, which would count the character after inline code as code.
+                getSpans(c, c + 1, TypefaceSpan::class.java).any {
+                    it.family == "monospace" && getSpanStart(it) <= c && getSpanEnd(it) >= c + 1
+                }
             }
         } else {
             getSpans(start, start, TypefaceSpan::class.java).any {
                 it.family == "monospace" && getSpanStart(it) == start && getSpanEnd(it) == start
             }
         }
+
+    /** Rebuilds the background tint from the monospace spans so code is visually distinct
+     *  beyond the font alone; call after every change that adds or removes code styling. */
+    private fun syncCodeBackground(spannable: Editable) {
+        val monos = spannable.getSpans(0, spannable.length, TypefaceSpan::class.java)
+            .filter { it.family == "monospace" }
+        val backgrounds = spannable.getSpans(0, spannable.length, BackgroundColorSpan::class.java)
+        if (monos.isEmpty() && backgrounds.isEmpty()) return
+        backgrounds.forEach { spannable.removeSpan(it) }
+        monos.forEach { mono ->
+            // Same flags as the monospace span, so an armed zero-width mark grows with it.
+            spannable.setSpan(
+                BackgroundColorSpan(codeBackground),
+                spannable.getSpanStart(mono),
+                spannable.getSpanEnd(mono),
+                spannable.getSpanFlags(mono),
+            )
+        }
+    }
 
     private fun Editable.startsOrderedListAt(lineStart: Int): Boolean {
         var p = lineStart
@@ -949,6 +1021,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         val doc = parser.parse(markdown)
         val builder = SpannableStringBuilder()
         renderNodeToSpannable(doc, builder)
+        syncCodeBackground(builder)
         return builder
     }
 
