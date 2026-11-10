@@ -1026,6 +1026,15 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         return builder
     }
 
+    /** Appends one newline after [from], first dropping the blank lines that paragraph
+     *  children leave behind - a list item contributes a single line break, not three. */
+    private fun SpannableStringBuilder.appendSingleNewline(from: Int) {
+        while (length > from && this[length - 1] == '\n') {
+            delete(length - 1, length)
+        }
+        append("\n")
+    }
+
     private fun renderNodeToSpannable(node: MarkdownNode, builder: SpannableStringBuilder) {
         when (node) {
             is MarkdownNode.Document -> node.children.forEach { renderNodeToSpannable(it, builder) }
@@ -1095,14 +1104,16 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
 
             is MarkdownNode.ListItem -> {
+                val itemStart = builder.length
                 node.children.forEach { renderNodeToSpannable(it, builder) }
-                builder.append("\n")
+                builder.appendSingleNewline(itemStart)
             }
 
             is MarkdownNode.TaskListItem -> {
                 builder.append(if (node.checked) "☑ " else "☐ ")
+                val itemStart = builder.length
                 node.children.forEach { renderNodeToSpannable(it, builder) }
-                builder.append("\n")
+                builder.appendSingleNewline(itemStart)
             }
 
             is MarkdownNode.Link -> {
@@ -1145,6 +1156,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                         if (index > 0) builder.append(" | ")
                         builder.append(
                             when (align) {
+                                Align.Start -> ":---"
                                 Align.Center -> ":---:"
                                 Align.End -> "---:"
                                 else -> "---"
