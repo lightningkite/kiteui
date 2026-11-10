@@ -33,6 +33,12 @@ private val editorFixtures = listOf(
         """.trimIndent()
     ),
     EditorFixture(
+        "Heading code",
+        """
+            # Heading with `code` inside
+        """.trimIndent()
+    ),
+    EditorFixture(
         "Lists",
         """
             * alpha
@@ -65,9 +71,47 @@ private val editorFixtures = listOf(
         """.trimIndent()
     ),
     EditorFixture(
+        "Deep nesting",
+        """
+            * level one
+              1. level two
+                * level three with **bold** and `code`
+        """.trimIndent()
+    ),
+    EditorFixture(
+        "Loose item",
+        """
+            * first paragraph of the item
+
+              second paragraph of the same item
+            * next item
+        """.trimIndent()
+    ),
+    EditorFixture(
+        "Numbering",
+        """
+            10. ten
+            11. eleven
+            12. twelve
+        """.trimIndent()
+    ),
+    EditorFixture(
         "Quote",
         """
             > a single line of quote
+        """.trimIndent()
+    ),
+    EditorFixture(
+        "Quote list",
+        """
+            > * alpha
+            > * beta
+        """.trimIndent()
+    ),
+    EditorFixture(
+        "List quote",
+        """
+            * > quoted line
         """.trimIndent()
     ),
     EditorFixture(
@@ -81,15 +125,39 @@ private val editorFixtures = listOf(
         """.trimIndent()
     ),
     EditorFixture(
+        "Fence content",
+        """
+            ```
+            # not a heading
+            * not a list
+            [not a link](x)
+            1. not ordered
+            ```
+        """.trimIndent()
+    ),
+    EditorFixture(
         "Links",
         """
             **bold before** [a plain link](https://example.com) *italic after*.
         """.trimIndent()
     ),
     EditorFixture(
+        "Link in list",
+        """
+            * see [docs](https://example.com) here
+            * second item
+        """.trimIndent()
+    ),
+    EditorFixture(
         "Multi-tag",
         """
             **bold** and ~~**bold and struck**~~ and ***all three*** and *`italic code`*.
+        """.trimIndent()
+    ),
+    EditorFixture(
+        "Emphasis edges",
+        """
+            End with **bold**. Then *italic*! Then ~~strike~~, and finally `code`.
         """.trimIndent()
     ),
     EditorFixture(
@@ -120,6 +188,56 @@ private val editorFixtures = listOf(
     EditorFixture("Empty", ""),
 )
 
+// Each probe pins a gap that is known (or likely) to fail today; they sit apart so a DIFF
+// here never taints a fixture that must pass.
+private val probeFixtures = listOf(
+    EditorFixture(
+        "Line breaks",
+        """
+            First source line
+            second source line of the same paragraph.
+
+            > quote line one
+            > quote line two
+        """.trimIndent()
+    ),
+    EditorFixture(
+        "Heading bold",
+        """
+            # **bold heading** with normal
+        """.trimIndent()
+    ),
+    EditorFixture(
+        "Styled link",
+        """
+            [**bold link text**](https://example.com) around *plain*.
+        """.trimIndent()
+    ),
+    EditorFixture(
+        "Fence lang",
+        """
+            ```kotlin
+            val x = 1
+            ```
+        """.trimIndent()
+    ),
+    EditorFixture(
+        "Nested emphasis",
+        """
+            **bold with *italic* inside** and ~~strike with **bold** inside~~.
+        """.trimIndent()
+    ),
+    EditorFixture(
+        "Blank after list",
+        """
+            * item one
+            * item two
+
+            After the list.
+        """.trimIndent()
+    ),
+)
+
 @Routable("markdown-rich-text-editor-test")
 object MarkdownRichTextEditorTestPage : Page {
 
@@ -135,6 +253,15 @@ object MarkdownRichTextEditorTestPage : Page {
         // Whether serialize(parse(fixture)) reproduced the fixture at load time.
         val roundtrip = Property<Boolean?>(null)
 
+        fun loadFixture(fixture: EditorFixture) {
+            expected.value = fixture.markdown
+            source.value = fixture.markdown
+            // The binding settles synchronously: source now holds serialize(parse(fixture)),
+            // so comparing it against the fixture shows whether the roundtrip was lossless.
+            baseline.value = source.value
+            roundtrip.value = source.value == fixture.markdown
+        }
+
         scrolling.col {
             padded.h1("MarkdownRichTextEditor Test")
             text("Load a fixture, then poke the editor. The roundtrip line and badge tell you immediately if serialization drifted.")
@@ -146,15 +273,21 @@ object MarkdownRichTextEditorTestPage : Page {
                         group.forEach { fixture ->
                             button {
                                 text(fixture.name)
-                                onClick {
-                                    expected.value = fixture.markdown
-                                    source.value = fixture.markdown
-                                    // The binding settles synchronously: source now holds
-                                    // serialize(parse(fixture)), so comparing it against the
-                                    // fixture shows whether the roundtrip was lossless.
-                                    baseline.value = source.value
-                                    roundtrip.value = source.value == fixture.markdown
-                                }
+                                onClick { loadFixture(fixture) }
+                            }
+                        }
+                    }
+                }
+            }
+
+            card.col {
+                h3("Probes - expected DIFF")
+                probeFixtures.chunked(3).forEach { group ->
+                    row {
+                        group.forEach { fixture ->
+                            button {
+                                text(fixture.name)
+                                onClick { loadFixture(fixture) }
                             }
                         }
                     }
@@ -202,6 +335,8 @@ object MarkdownRichTextEditorTestPage : Page {
                 text("Roundtrip: the badge reads PASS right after a load. Roundtrip DIFF without touching the editor means a serializer bug - note which fixture.")
                 text("Multiple tags: apply two buttons to the same selection (bold, then strike). The Multi-tag fixture holds the combinations that must serialize and reload intact.")
                 text("Indent: pressing indent on an ordered item renumbers it as the first item of its sublist (1.); indenting another item beside an existing sublist numbers it after its sibling.")
+                text("Reload: edit a fixture, then press its button again - the editor must return to the fixture exactly.")
+                text("Probes: the Probes card is expected to show DIFF - each one is a known gap. A PASS there means the gap got fixed.")
             }
         }
     }
