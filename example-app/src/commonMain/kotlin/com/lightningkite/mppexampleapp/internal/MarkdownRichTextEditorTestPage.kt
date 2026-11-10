@@ -12,9 +12,7 @@ import com.lightningkite.readable.Property
 private data class EditorFixture(val name: String, val markdown: String)
 
 // Fixtures use the canonical forms the serializer emits (asterisk list markers, no language
-// tag on fences) so a roundtrip that reproduces them exactly reads PASS. Fixtures that are
-// known not to round-trip yet sit in their own buttons so their DIFF does not taint the
-// ones that should pass.
+// tag on fences) so a roundtrip that reproduces them exactly reads PASS.
 private val editorFixtures = listOf(
     EditorFixture(
         "Inline",
@@ -203,7 +201,7 @@ object MarkdownRichTextEditorTestPage : Page {
                 text("Visuals: code shows monospace plus a tint, including fences loaded from a fixture.")
                 text("Roundtrip: the badge reads PASS right after a load. Roundtrip DIFF without touching the editor means a serializer bug - note which fixture.")
                 text("Multiple tags: apply two buttons to the same selection (bold, then strike). The Multi-tag fixture holds the combinations that must serialize and reload intact.")
-                text("Known-suspect fixtures: Nested and Sub-lists are expected to show DIFF today (nested lists flatten on roundtrip - known gap, not a regression).")
+                text("Indent: pressing indent on an ordered item renumbers it as the first item of its sublist (1.); indenting another item beside an existing sublist numbers it after its sibling.")
             }
         }
     }
