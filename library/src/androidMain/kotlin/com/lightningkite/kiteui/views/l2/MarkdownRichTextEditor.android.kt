@@ -1076,6 +1076,10 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         children.forEachIndexed { index, child ->
             val childStart = length
             val isList = child is MarkdownNode.OrderedList || child is MarkdownNode.UnorderedList
+            // Only the first block continues the marker's line; later ones start a new line and
+            // must align under the marker (two spaces per level, the indent the parser strips).
+            // Nested lists indent themselves through the depth they are rendered with.
+            if (index > 0 && !isList) append("  ".repeat(depth + 1))
             renderNodeToSpannable(child, this, if (isList) depth + 1 else depth)
             while (length > childStart && this[length - 1] == '\n') {
                 delete(length - 1, length)
