@@ -141,6 +141,14 @@
             display: list-item;
         }
 
+        /* The Meyer reset above zeroes blockquote's margins and strips its decorations;
+           give quotes their indent and a visible edge back. */
+        div[markdown-container="true"] blockquote {
+            margin: 0.5em 0 0.5em 1.5rem !important;
+            padding-left: 0.75rem !important;
+            border-left: 3px solid color-mix(in srgb, currentColor 30%, transparent) !important;
+        }
+
         div[markdown-container="true"] code,
         div[markdown-container="true"] pre {
             background: color-mix(in srgb, currentColor 20%, transparent) !important;

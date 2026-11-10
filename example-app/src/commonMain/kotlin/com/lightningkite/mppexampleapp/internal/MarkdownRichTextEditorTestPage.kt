@@ -11,8 +11,9 @@ import com.lightningkite.readable.Property
 
 private data class EditorFixture(val name: String, val markdown: String)
 
-// Fixtures use the canonical forms the serializer emits (asterisk list markers, no language
-// tag on fences) so a roundtrip that reproduces them exactly reads PASS.
+// Fixtures use the canonical forms the serializer emits (asterisk list markers, four-space
+// list nesting, no language tag on fences) so a roundtrip that reproduces them exactly
+// reads PASS.
 private val editorFixtures = listOf(
     EditorFixture(
         "Inline",
@@ -44,6 +45,7 @@ private val editorFixtures = listOf(
             * alpha
             * beta with `code`
             * gamma with **bold**
+
             1. first
             2. second
             3. third
@@ -56,6 +58,7 @@ private val editorFixtures = listOf(
             * *italic item*
             * ~~struck item~~
             * `code item`
+
             1. **bold ordered**
             2. *italic ordered*
         """.trimIndent()
@@ -64,18 +67,18 @@ private val editorFixtures = listOf(
         "Sub-lists",
         """
             1. first ordered
-              1. nested ordered
-              2. nested ordered two
+                1. nested ordered
+                2. nested ordered two
             2. second ordered
-              * nested unordered
+                * nested unordered
         """.trimIndent()
     ),
     EditorFixture(
         "Deep nesting",
         """
             * level one
-              1. level two
-                * level three with **bold** and `code`
+                1. level two
+                    * level three with **bold** and `code`
         """.trimIndent()
     ),
     EditorFixture(
@@ -83,7 +86,8 @@ private val editorFixtures = listOf(
         """
             * first paragraph of the item
 
-              second paragraph of the same item
+                second paragraph of the same item
+
             * next item
         """.trimIndent()
     ),
@@ -164,8 +168,8 @@ private val editorFixtures = listOf(
         "Nested",
         """
             * parent item
-              * child one
-              * child two
+                * child one
+                * child two
         """.trimIndent()
     ),
     EditorFixture(
@@ -337,7 +341,7 @@ object MarkdownRichTextEditorTestPage : Page {
                 text("Multiple tags: apply two buttons to the same selection (bold, then strike). The Multi-tag fixture holds the combinations that must serialize and reload intact.")
                 text("Indent: pressing indent on an ordered item renumbers it as the first item of its sublist (1.); indenting another item beside an existing sublist numbers it after its sibling.")
                 text("Reload: edit a fixture, then press its button again - the editor must return to the fixture exactly.")
-                text("Probes: the Probes card is expected to show DIFF - each one is a known gap. A PASS there means the gap got fixed.")
+                text("Probes pin known gaps: they read DIFF on Android today, while several already pass on the web. A PASS where you expect red means that gap is fixed on this platform.")
             }
         }
     }
