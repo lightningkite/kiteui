@@ -37,8 +37,6 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         listOf("STRONG", "EM", "B", "I", "CODE", "A", "H1", "H2", "H3", "BLOCKQUOTE", "PRE", "S", "DEL", "U")
     internal val BLOCK_ELEMENTS = listOf("P", "H1", "H2", "H3", "LI", "BLOCKQUOTE", "PRE")
     internal val DELETE_INPUT_TYPES = listOf("deleteContentBackward", "deleteContentForward", "deleteByCut")
-    internal val EMPTY_FORMATTING_TAGS =
-        listOf("STRONG", "EM", "B", "I", "CODE", "A", "H1", "H2", "H3", "BLOCKQUOTE", "PRE", "S", "DEL", "U")
 
     internal var isProcessingEnter = false
 

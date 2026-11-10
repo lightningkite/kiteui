@@ -11,6 +11,14 @@ import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
 
 /**
+ * Font-size factors for heading levels 1-3. Shared by parsing, serialization, tag detection,
+ * and the toolbar so the three cannot drift apart.
+ */
+internal const val HEADING1_FACTOR = 2.0f
+internal const val HEADING2_FACTOR = 1.5f
+internal const val HEADING3_FACTOR = 1.17f
+
+/**
  * A rich text editor that supports Markdown serialization and deserialization.
  * Supports basic formatting like bold, italic, headers, and lists.
  */

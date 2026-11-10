@@ -38,7 +38,7 @@ internal fun MarkdownRichTextEditor.checkAndRemoveEmptyFormattingTags() {
 
         if (current.nodeType == Node.ELEMENT_NODE) {
             val element = current as HTMLElement
-            if (element.tagName.uppercase() in EMPTY_FORMATTING_TAGS && isElementEmpty(element)) {
+            if (element.tagName.uppercase() in FORMATTING_TAGS && isElementEmpty(element)) {
                 removeEmptyTag(element, element.tagName)
             }
         }

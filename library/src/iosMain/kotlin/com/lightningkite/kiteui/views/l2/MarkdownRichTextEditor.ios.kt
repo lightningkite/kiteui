@@ -334,15 +334,19 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                     if (currentSelectedRichTextTags.invoke().contains(RichTextTags.QOUTE)) SelectedSemantic else null
                 }
                 icon(Icon.qoute, "Quote")
-                onClick { /* Implement Quote Logic */ }
+                onClick { insertLinePrefix("> ") }
             }
             button {
-                applyDynamicTheme { null }
+                applyDynamicTheme {
+                    if (currentSelectedRichTextTags.invoke().contains(RichTextTags.UNORDERED_LIST)) SelectedSemantic else null
+                }
                 icon(Icon.unorderedList, "Unordered List")
                 onClick { insertList(ordered = false) }
             }
             button {
-                applyDynamicTheme { null }
+                applyDynamicTheme {
+                    if (currentSelectedRichTextTags.invoke().contains(RichTextTags.ORDERED_LIST)) SelectedSemantic else null
+                }
                 icon(Icon.orderList, "Ordered List")
                 onClick { insertList(ordered = true) }
             }
@@ -383,7 +387,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                     ) SelectedSemantic else null
                 }
                 icon(Icon.codeBlock, "Code Block")
-                onClick { /* Implement Code Block Logic */ }
+                onClick { toggleCodeBlock() }
             }
         }
 
@@ -433,7 +437,18 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
     private fun toggleFontTrait(trait: UInt, tag: RichTextTags) {
         val range = nativeTextView.selectedRange
-        if (range.useContents { length == 0uL }) return // Simplified for non-selection typing
+        if (range.useContents { length == 0uL }) {
+            // Collapsed cursor: format what will be typed next, via typingAttributes.
+            val typing = nativeTextView.typingAttributes
+            val font = typing[NSFontAttributeName] as? UIFont ?: UIFont.systemFontOfSize(UIFont.systemFontSize)
+            val traits = font.fontDescriptor.symbolicTraits
+            val newTraits = if ((traits and trait) == trait) traits and trait.inv() else traits or trait
+            val newDescriptor = font.fontDescriptor.fontDescriptorWithSymbolicTraits(newTraits)
+            val newFont = newDescriptor?.let { UIFont.fontWithDescriptor(it, 0.0) } ?: font
+            nativeTextView.typingAttributes = typing + (NSFontAttributeName to newFont)
+            updateSelectedTags()
+            return
+        }
 
         val attributedText = NSMutableAttributedString.create(attributedString = nativeTextView.attributedText)
         var hasTrait = false
@@ -468,6 +483,16 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
     private fun toggleAttribute(attrName: String, value: Any, tag: RichTextTags) {
         val range = nativeTextView.selectedRange
+        if (range.useContents { length == 0uL }) {
+            // Collapsed cursor: format what will be typed next, via typingAttributes.
+            // Applying to a zero-length range used to be a silent no-op, so none of the
+            // formatting buttons worked without a selection.
+            val typing = nativeTextView.typingAttributes
+            nativeTextView.typingAttributes =
+                if (typing.containsKey(attrName)) typing - attrName else typing + (attrName to value)
+            updateSelectedTags()
+            return
+        }
         val attributedText = NSMutableAttributedString.create(attributedString = nativeTextView.attributedText)
 
         var hasAttr = false
@@ -649,19 +674,64 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         }
     }
 
-    private fun insertList(ordered: Boolean) {
-        val range = nativeTextView.selectedRange
-        val nsText = nativeTextView.text as NSString
-        val lineStart = if (range.location > 0u) {
-            val searchRange =
-                nsText.rangeOfString("\n", options = NSBackwardsSearch, range = NSMakeRange(0u, range.location))
-            if (searchRange.location == NSNotFound.toULong()) 0u else searchRange.location + 1u
-        } else 0u
+    private fun insertList(ordered: Boolean) =
+        insertLinePrefix(if (ordered) "1. " else "* ")
 
-        val insertText = if (ordered) "1. " else "* "
-        val newText = nsText.stringByReplacingCharactersInRange(NSMakeRange(lineStart, 0u), withString = insertText)
-        nativeTextView.text = newText
-        nativeTextView.selectedRange = NSMakeRange(range.location + insertText.length.toULong(), range.length)
+    /** Inserts [prefix] at the start of the cursor's line. Mutates the attributed string so
+     *  formatting survives, and shifts the selection with the insert. */
+    private fun insertLinePrefix(prefix: String) {
+        val range = nativeTextView.selectedRange
+        val text = nativeTextView.text ?: return
+        val location = range.location.toInt().coerceIn(0, text.length)
+        val lineStart = if (location > 0) {
+            val newline = text.lastIndexOf('\n', location - 1)
+            if (newline == -1) 0 else newline + 1
+        } else 0
+
+        val mAttr = NSMutableAttributedString.create(attributedString = nativeTextView.attributedText)
+        mAttr.replaceCharactersInRange(NSMakeRange(lineStart.toULong(), 0u), withString = prefix)
+        nativeTextView.attributedText = mAttr
+        // The cursor's line always starts at or before the cursor, so it shifts with the insert.
+        nativeTextView.selectedRange = NSMakeRange(range.location + prefix.length.toULong(), range.length)
+
+        updateSelectedTags()
+        (content as? ContentValue)?.update()
+        refreshPlaceholder()
+    }
+
+    /** Applies or removes the monospaced font across the cursor's line(s); the serializer turns
+     *  fully-monospace lines into a fenced code block, which is what this button means. */
+    private fun toggleCodeBlock() {
+        val range = nativeTextView.selectedRange
+        val text = nativeTextView.text ?: return
+        val location = range.location.toInt().coerceIn(0, text.length)
+        val lineStart = if (location > 0) {
+            val newline = text.lastIndexOf('\n', location - 1)
+            if (newline == -1) 0 else newline + 1
+        } else 0
+        val anchor = if (range.length > 0uL) {
+            (range.location + range.length - 1u).toInt().coerceAtMost(text.length - 1)
+        } else location
+        val lineEnd = text.indexOf('\n', anchor).let { if (it == -1) text.length else it }
+        if (lineEnd <= lineStart) return
+
+        val monoRange = NSMakeRange(lineStart.toULong(), (lineEnd - lineStart).toULong())
+        var alreadyCode = true
+        nativeTextView.attributedText.enumerateAttributes(monoRange, options = 0u) { attrs, _, _ ->
+            val font = attrs[NSFontAttributeName] as? UIFont
+            if (font == null || !(font.fontName.contains("Courier") || font.fontName.contains("Mono"))) {
+                alreadyCode = false
+            }
+        }
+
+        val mAttr = NSMutableAttributedString.create(attributedString = nativeTextView.attributedText)
+        mAttr.addAttribute(
+            NSFontAttributeName,
+            if (alreadyCode) UIFont.systemFontOfSize(UIFont.systemFontSize)
+            else UIFont.monospacedSystemFontOfSize(UIFont.systemFontSize, UIFontWeightRegular),
+            range = monoRange,
+        )
+        nativeTextView.attributedText = mAttr
 
         updateSelectedTags()
         (content as? ContentValue)?.update()
@@ -670,40 +740,77 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
     private fun updateSelectedTags() {
         val range = nativeTextView.selectedRange
         val tags = mutableSetOf<RichTextTags>()
-        if (nativeTextView.attributedText.length == 0uL) return
+        val documentLength = nativeTextView.attributedText.length
 
-        val checkRange = if (range.length > 0uL) range else NSMakeRange(maxOf(0u, range.location - 1u), 1u)
+        if (documentLength > 0uL) {
+            val checkRange = if (range.length > 0uL) range
+            else if (range.location > 0u) NSMakeRange(range.location - 1u, 1u)
+            else NSMakeRange(0u, 1u)
 
-        nativeTextView.attributedText.enumerateAttributesInRange(checkRange, options = 0u) { attrs, _, _ ->
-            if (attrs == null) return@enumerateAttributesInRange
-
-            val font = attrs[NSFontAttributeName] as? UIFont
-            if (font != null) {
-                val traits = font.fontDescriptor.symbolicTraits
-                if ((traits and UIFontDescriptorTraitBold) != 0u) tags.add(RichTextTags.BOLD)
-                if ((traits and UIFontDescriptorTraitItalic) != 0u) tags.add(RichTextTags.ITALIC)
-
-                if (font.fontName.contains("Courier") || font.fontName.contains("Mono")) tags.add(RichTextTags.CODE)
-
-                val pointSize = font.pointSize
-                val baseSize = UIFont.systemFontSize
-                if (pointSize >= baseSize * 2.0) tags.add(RichTextTags.HEADER1)
-                else if (pointSize >= baseSize * 1.5) tags.add(RichTextTags.HEADER2)
-                else if (pointSize >= baseSize * 1.17) tags.add(RichTextTags.HEADER3)
-            }
-
-            if (attrs[NSStrikethroughStyleAttributeName] != null) {
-                tags.add(RichTextTags.STRIKETHROUGH)
-            }
-
-            if (attrs[NSLinkAttributeName] != null) {
-                tags.add(RichTextTags.LINK)
+            nativeTextView.attributedText.enumerateAttributesInRange(checkRange, options = 0u) { attrs, _, _ ->
+                if (attrs == null) return@enumerateAttributesInRange
+                collectTags(
+                    font = attrs[NSFontAttributeName] as? UIFont,
+                    strikethrough = attrs[NSStrikethroughStyleAttributeName] != null,
+                    link = attrs[NSLinkAttributeName] != null,
+                    tags = tags,
+                )
             }
         }
+
+        // A collapsed cursor on empty text formats what will be typed next; those attributes
+        // live in typingAttributes rather than in the document.
+        if (range.length == 0uL) {
+            val typing = nativeTextView.typingAttributes
+            collectTags(
+                font = typing[NSFontAttributeName] as? UIFont,
+                strikethrough = typing[NSStrikethroughStyleAttributeName] != null,
+                link = typing[NSLinkAttributeName] != null,
+                tags = tags,
+            )
+        }
+
+        // Line markers are literal text in this editor; detect them so their buttons light up.
+        // The old early return on an empty document left the previous tags stuck on screen.
+        val text = nativeTextView.text ?: ""
+        val location = range.location.toInt().coerceIn(0, text.length)
+        val lineStart = if (location > 0) {
+            val newline = text.lastIndexOf('\n', location - 1)
+            if (newline == -1) 0 else newline + 1
+        } else 0
+        if (text.startsWith("> ", lineStart)) tags.add(RichTextTags.QOUTE)
+        if (text.startsWith("* ", lineStart)) tags.add(RichTextTags.UNORDERED_LIST)
+        else if (isOrderedPrefixAt(text, lineStart)) tags.add(RichTextTags.ORDERED_LIST)
 
         if (currentSelectedRichTextTags.value != tags) {
             currentSelectedRichTextTags.value = tags
         }
+    }
+
+    private fun collectTags(font: UIFont?, strikethrough: Boolean, link: Boolean, tags: MutableSet<RichTextTags>) {
+        if (font != null) {
+            val traits = font.fontDescriptor.symbolicTraits
+            if ((traits and UIFontDescriptorTraitBold) != 0u) tags.add(RichTextTags.BOLD)
+            if ((traits and UIFontDescriptorTraitItalic) != 0u) tags.add(RichTextTags.ITALIC)
+
+            if (font.fontName.contains("Courier") || font.fontName.contains("Mono")) tags.add(RichTextTags.CODE)
+
+            val baseSize = UIFont.systemFontSize
+            when {
+                font.pointSize >= baseSize * HEADING1_FACTOR.toDouble() -> tags.add(RichTextTags.HEADER1)
+                font.pointSize >= baseSize * HEADING2_FACTOR.toDouble() -> tags.add(RichTextTags.HEADER2)
+                font.pointSize >= baseSize * HEADING3_FACTOR.toDouble() -> tags.add(RichTextTags.HEADER3)
+            }
+        }
+
+        if (strikethrough) tags.add(RichTextTags.STRIKETHROUGH)
+        if (link) tags.add(RichTextTags.LINK)
+    }
+
+    private fun isOrderedPrefixAt(text: String, lineStart: Int): Boolean {
+        var p = lineStart
+        while (p < text.length && text[p].isDigit()) p++
+        return p > lineStart && text.length - p >= 2 && text[p] == '.' && text[p + 1] == ' '
     }
 
     // --- Markdown Conversion ---
@@ -712,57 +819,119 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         if (attributedString == null || attributedString.length == 0uL) return ""
         val result = StringBuilder()
         val plainText = attributedString.string
+        val text = plainText.toString()
+        val nsText = plainText as NSString
 
-        attributedString.enumerateAttributesInRange(
-            NSMakeRange(0u, attributedString.length),
-            options = 0u
-        ) { attrs, range, _ ->
-            if (attrs == null) return@enumerateAttributesInRange
-            val substring = (plainText as NSString).substringWithRange(range)
+        // Line-major so code fences and heading markers are decided per line: the old
+        // run-based walk emitted "# " for every run of a heading and could not fence
+        // multi-line code at all.
+        var inCodeFence = false
+        var lineStart = 0
+        val total = text.length
+        while (lineStart < total) {
+            val newline = text.indexOf('\n', lineStart)
+            val lineEnd = if (newline == -1) total else newline
+            val lineIsBlank = lineStart == lineEnd
+            val lineIsCode = !lineIsBlank && lineFullyMonospace(attributedString, lineStart, lineEnd)
 
-            val linkUrl = attrs[NSLinkAttributeName]
-            if (linkUrl != null) {
-                val url = when (linkUrl) {
-                    is NSURL -> linkUrl.absoluteString ?: ""
-                    is String -> linkUrl
-                    else -> ""
-                }
-                result.append("[$substring]($url)")
-                return@enumerateAttributesInRange
+            if (lineIsCode && !inCodeFence) {
+                result.append("```\n")
+                inCodeFence = true
+            } else if (!lineIsCode && !lineIsBlank && inCodeFence) {
+                result.append("```\n")
+                inCodeFence = false
             }
 
-            var prefix = ""
-            var suffix = ""
+            if (!lineIsBlank) {
+                // One heading marker per line, taken from the first font on it.
+                var headingLevel = 0
+                attributedString.enumerateAttribute(
+                    NSFontAttributeName,
+                    inRange = NSMakeRange(lineStart.toULong(), 1u),
+                    options = 0u
+                ) { value, _, _ ->
+                    if (headingLevel == 0) headingLevel = headingLevelFor(value as? UIFont)
+                }
+                if (headingLevel > 0) result.append("#".repeat(headingLevel)).append(" ")
 
-            val font = attrs[NSFontAttributeName] as? UIFont
-            if (font != null) {
-                val traits = font.fontDescriptor.symbolicTraits
-                if ((traits and UIFontDescriptorTraitBold) != 0u) {
-                    prefix += "**"; suffix = "**$suffix"
-                }
-                if ((traits and UIFontDescriptorTraitItalic) != 0u) {
-                    prefix += "*"; suffix = "*$suffix"
-                }
-                if (font.fontName.contains("Courier") || font.fontName.contains("Mono")) {
-                    prefix += "`"; suffix = "`$suffix"
-                }
+                attributedString.enumerateAttributes(
+                    NSMakeRange(lineStart.toULong(), (lineEnd - lineStart).toULong()),
+                    options = 0u
+                ) { attrs, runRange, _ ->
+                    if (attrs == null) return@enumerateAttributes
+                    val substring = nsText.substringWithRange(runRange)
 
-                // Headings (basic approximation)
-                val pointSize = font.pointSize
-                if (pointSize >= UIFont.systemFontSize * 2.0) prefix = "# " + prefix
-                else if (pointSize >= UIFont.systemFontSize * 1.5) prefix = "## " + prefix
-                else if (pointSize >= UIFont.systemFontSize * 1.17) prefix = "### " + prefix
+                    var prefix = ""
+                    var suffix = ""
+
+                    val font = attrs[NSFontAttributeName] as? UIFont
+                    if (font != null) {
+                        val traits = font.fontDescriptor.symbolicTraits
+                        // The heading marker already carries bold for a heading line; emitting
+                        // "**" as well drifted every heading to "# **text**" on the next read.
+                        if ((traits and UIFontDescriptorTraitBold) != 0u && headingLevel == 0) {
+                            prefix += "**"; suffix = "**$suffix"
+                        }
+                        if ((traits and UIFontDescriptorTraitItalic) != 0u) {
+                            prefix += "*"; suffix = "*$suffix"
+                        }
+                        if (!lineIsCode && (font.fontName.contains("Courier") || font.fontName.contains("Mono"))) {
+                            prefix += "`"; suffix = "`$suffix"
+                        }
+                    }
+
+                    if (attrs[NSStrikethroughStyleAttributeName] != null) {
+                        prefix += "~~"
+                        suffix = "~~$suffix"
+                    }
+
+                    val linkUrl = attrs[NSLinkAttributeName]
+                    if (linkUrl != null) {
+                        val url = when (linkUrl) {
+                            is NSURL -> linkUrl.absoluteString ?: ""
+                            is String -> linkUrl
+                            else -> ""
+                        }
+                        // Styles wrap the link instead of being dropped with it.
+                        result.append(prefix).append("[$substring]($url)").append(suffix)
+                    } else {
+                        result.append(prefix).append(substring).append(suffix)
+                    }
+                }
             }
 
-            if (attrs[NSStrikethroughStyleAttributeName] != null) {
-                prefix += "~~"
-                suffix = "~~$suffix"
-            }
-
-            result.append(prefix).append(substring).append(suffix)
+            result.append("\n")
+            if (newline == -1) break
+            lineStart = newline + 1
         }
 
+        if (inCodeFence) result.append("```\n")
         return result.toString()
+    }
+
+    private fun headingLevelFor(font: UIFont?): Int {
+        if (font == null) return 0
+        val baseSize = UIFont.systemFontSize
+        return when {
+            font.pointSize >= baseSize * HEADING1_FACTOR.toDouble() -> 1
+            font.pointSize >= baseSize * HEADING2_FACTOR.toDouble() -> 2
+            font.pointSize >= baseSize * HEADING3_FACTOR.toDouble() -> 3
+            else -> 0
+        }
+    }
+
+    private fun lineFullyMonospace(attributedString: NSAttributedString, start: Int, end: Int): Boolean {
+        var mono = true
+        attributedString.enumerateAttributes(
+            NSMakeRange(start.toULong(), (end - start).toULong()),
+            options = 0u
+        ) { attrs, _, _ ->
+            val font = attrs[NSFontAttributeName] as? UIFont
+            if (font == null || !(font.fontName.contains("Courier") || font.fontName.contains("Mono"))) {
+                mono = false
+            }
+        }
+        return mono
     }
 
     private fun parseMarkdownToAttributedString(markdown: String): NSAttributedString {
@@ -790,9 +959,9 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 val start = builder.length
                 node.content.forEach { renderNodeToAttributedString(it, builder) }
                 val size = when (node.level) {
-                    1 -> 2.0
-                    2 -> 1.5
-                    3 -> 1.17
+                    1 -> HEADING1_FACTOR.toDouble()
+                    2 -> HEADING2_FACTOR.toDouble()
+                    3 -> HEADING3_FACTOR.toDouble()
                     else -> 1.0
                 }
                 val font = UIFont.boldSystemFontOfSize(UIFont.systemFontSize * size)

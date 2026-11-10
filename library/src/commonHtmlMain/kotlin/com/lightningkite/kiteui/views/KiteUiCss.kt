@@ -112,6 +112,14 @@ public class KiteUiCss(
                 border-spacing: 0;
             }
 
+            /* MarkdownRichTextEditor hint: the editor sets data-placeholder on the
+               contenteditable div (there is no native placeholder for it). */
+            [data-placeholder]:empty::before {
+                content: attr(data-placeholder);
+                opacity: 0.5;
+                pointer-events: none;
+            }
+
             .kui.icon {
                 color: var(--icon-color, black);
             }

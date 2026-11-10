@@ -84,6 +84,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
     private fun modifyIndent(increase: Boolean) {
         val start = nativeEditText.selectionStart
+        val end = nativeEditText.selectionEnd
         val spannable = nativeEditText.text ?: return
         val currentLineStart = if (start > 0) {
             val lastNewline = spannable.lastIndexOf('\n', start - 1)
@@ -92,10 +93,20 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
         if (increase) {
             spannable.insert(currentLineStart, "    ")
+            // The cursor's line starts at or before the cursor, so both ends shift; computed
+            // from the pre-insert positions so it holds whether or not the platform shifts too.
+            nativeEditText.setSelection(start + 4, end + 4)
         } else {
-            val lineText = spannable.substring(currentLineStart, spannable.length)
+            val lineEnd = spannable.indexOf('\n', currentLineStart).let { if (it == -1) spannable.length else it }
+            val lineText = spannable.substring(currentLineStart, lineEnd)
             if (lineText.startsWith("    ")) {
                 spannable.delete(currentLineStart, currentLineStart + 4)
+                fun shift(boundary: Int) = when {
+                    boundary >= currentLineStart + 4 -> boundary - 4
+                    boundary > currentLineStart -> currentLineStart
+                    else -> boundary
+                }
+                nativeEditText.setSelection(shift(start), shift(end))
             }
         }
         (content as? ContentValue)?.update()
@@ -209,15 +220,23 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                     ) SelectedSemantic else null
                 }
                 icon(Icon.qoute, "Quote")
-                onClick { /* Implement Quote Span */ }
+                onClick { this@MarkdownRichTextEditor.insertLinePrefix("> ") }
             }
             button {
-                applyDynamicTheme { null }
+                applyDynamicTheme {
+                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags.invoke()
+                            .contains(RichTextTags.UNORDERED_LIST)
+                    ) SelectedSemantic else null
+                }
                 icon(Icon.unorderedList, "Unordered List")
                 onClick { this@MarkdownRichTextEditor.insertList(ordered = false) }
             }
             button {
-                applyDynamicTheme { null }
+                applyDynamicTheme {
+                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags.invoke()
+                            .contains(RichTextTags.ORDERED_LIST)
+                    ) SelectedSemantic else null
+                }
                 icon(Icon.orderList, "Ordered List")
                 onClick { this@MarkdownRichTextEditor.insertList(ordered = true) }
             }
@@ -256,7 +275,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                     ) SelectedSemantic else null
                 }
                 icon(Icon.codeBlock, "Code Block")
-                onClick { /* Implement Code Block Span */ }
+                onClick { this@MarkdownRichTextEditor.toggleCodeBlock() }
             }
         }
 
@@ -722,7 +741,11 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         }
     }
 
-    private fun insertList(ordered: Boolean) {
+    private fun insertList(ordered: Boolean) =
+        insertLinePrefix(if (ordered) "1. " else "* ")
+
+    /** Inserts [prefix] at the start of the cursor's line, keeping the selection on the same text. */
+    private fun insertLinePrefix(prefix: String) {
         val start = nativeEditText.selectionStart
         val end = nativeEditText.selectionEnd
         if (start < 0) return
@@ -734,10 +757,42 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             if (lastNewline == -1) 0 else lastNewline + 1
         } else 0
 
-        if (ordered) {
-            spannable.insert(currentLineStart, "1. ")
+        spannable.insert(currentLineStart, prefix)
+        nativeEditText.setSelection(start + prefix.length, end + prefix.length)
+
+        updateSelectedTags()
+        (content as? ContentValue)?.update()
+    }
+
+    /** Applies or removes monospace across the cursor's line(s); the serializer turns
+     *  fully-monospace lines into a fenced code block, which is what this button means. */
+    private fun toggleCodeBlock() {
+        val selectionStart = nativeEditText.selectionStart
+        val selectionEnd = nativeEditText.selectionEnd
+        if (selectionStart < 0) return
+        val spannable = nativeEditText.text ?: return
+
+        val lineStart = if (selectionStart > 0) {
+            val lastNewline = spannable.lastIndexOf('\n', selectionStart - 1)
+            if (lastNewline == -1) 0 else lastNewline + 1
+        } else 0
+        val anchor = if (selectionEnd > selectionStart) selectionEnd - 1 else selectionStart
+        val lineEnd = spannable.indexOf('\n', anchor).let { if (it == -1) spannable.length else it }
+        if (lineEnd <= lineStart) return
+
+        val alreadyCode = (lineStart until lineEnd).all { c ->
+            spannable.getSpans(c, c + 1, TypefaceSpan::class.java).any { it.family == "monospace" }
+        }
+        if (alreadyCode) {
+            spannable.getSpans(lineStart, lineEnd, TypefaceSpan::class.java)
+                .filter {
+                    it.family == "monospace" &&
+                            spannable.getSpanStart(it) >= lineStart &&
+                            spannable.getSpanEnd(it) <= lineEnd
+                }
+                .forEach { spannable.removeSpan(it) }
         } else {
-            spannable.insert(currentLineStart, "* ")
+            spannable.setSpan(TypefaceSpan("monospace"), lineStart, lineEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
 
         updateSelectedTags()
@@ -766,9 +821,9 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 is StrikethroughSpan -> tags.add(RichTextTags.STRIKETHROUGH)
                 is RelativeSizeSpan -> {
                     when (span.sizeChange) {
-                        2.0f -> tags.add(RichTextTags.HEADER1)
-                        1.5f -> tags.add(RichTextTags.HEADER2)
-                        1.17f -> tags.add(RichTextTags.HEADER3)
+                        HEADING1_FACTOR -> tags.add(RichTextTags.HEADER1)
+                        HEADING2_FACTOR -> tags.add(RichTextTags.HEADER2)
+                        HEADING3_FACTOR -> tags.add(RichTextTags.HEADER3)
                     }
                 }
 
@@ -780,9 +835,34 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             }
         }
 
+        // Line markers are literal text in this editor; detect them so their buttons light up.
+        val lineStart = if (start > 0) {
+            val lastNewline = spannable.lastIndexOf('\n', start - 1)
+            if (lastNewline == -1) 0 else lastNewline + 1
+        } else 0
+        if (spannable.lineStartsWith(lineStart, "> ")) tags.add(RichTextTags.QOUTE)
+        if (spannable.lineStartsWith(lineStart, "* ")) tags.add(RichTextTags.UNORDERED_LIST)
+        else if (spannable.startsOrderedListAt(lineStart)) tags.add(RichTextTags.ORDERED_LIST)
+
+        // Fully-monospace lines are a fenced code block, unlike inline `code`.
+        val lineEnd = spannable.indexOf('\n', lineStart).let { if (it == -1) spannable.length else it }
+        if (lineEnd > lineStart && (lineStart until lineEnd).all { c ->
+                spannable.getSpans(c, c + 1, TypefaceSpan::class.java).any { it.family == "monospace" }
+            }
+        ) tags.add(RichTextTags.CODE_BLOCK)
+
         if (currentSelectedRichTextTags.value != tags) {
             currentSelectedRichTextTags.value = tags
         }
+    }
+
+    private fun Editable.lineStartsWith(lineStart: Int, prefix: String): Boolean =
+        lineStart + prefix.length <= length && (prefix.indices).all { this[lineStart + it] == prefix[it] }
+
+    private fun Editable.startsOrderedListAt(lineStart: Int): Boolean {
+        var p = lineStart
+        while (p < length && this[p].isDigit()) p++
+        return p > lineStart && length - p >= 2 && this[p] == '.' && this[p + 1] == ' '
     }
 
     // --- Markdown Conversion ---
@@ -805,12 +885,15 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         val styleOrder = listOf("~~", "**", "*", "`")
         var linkIdx = 0
         var i = 0
+        var inCodeFence = false
+        var headingLine = false
 
         while (i < length) {
             val currentLink = linkSpans.getOrNull(linkIdx)?.takeIf { it.start == i }
             if (currentLink != null) {
-                currentStyles.reversed().forEach { result.append(it) }
-                currentStyles = emptyList()
+                // Keep active styles open across the link: closing them here dropped the
+                // styles from the link text and could leave the closing delimiter after a
+                // space, which CommonMark will not treat as a close.
                 result.append("[")
                 for (j in currentLink.start until currentLink.end) {
                     result.append(spannable[j])
@@ -829,18 +912,38 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             val char = spannable[i]
 
             if (i == 0 || spannable[i - 1] == '\n') {
+                // A run of fully-monospace lines is a code block: wrap it in fences, and skip
+                // the inline-code marker for it (the fence carries the meaning; backticks around
+                // text containing newlines do not re-parse).
+                val lineEnd = (i until length).firstOrNull { spannable[it] == '\n' } ?: length
+                val lineIsBlank = lineEnd == i
+                val lineIsCode = !lineIsBlank && (i until lineEnd).all { c ->
+                    spannable.getSpans(c, c + 1, TypefaceSpan::class.java).any { it.family == "monospace" }
+                }
+                if (lineIsCode && !inCodeFence) {
+                    result.append("```\n")
+                    inCodeFence = true
+                } else if (!lineIsCode && !lineIsBlank && inCodeFence) {
+                    result.append("```\n")
+                    inCodeFence = false
+                }
+
                 val lineSpans = spannable.getSpans(i, i + 1, RelativeSizeSpan::class.java)
                 val headingSpan = lineSpans.firstOrNull { it.sizeChange > 1.0f }
+                headingLine = false
                 if (headingSpan != null) {
                     val level = when {
-                        headingSpan.sizeChange >= 2.0f -> 1
-                        headingSpan.sizeChange >= 1.5f -> 2
-                        headingSpan.sizeChange >= 1.17f -> 3
+                        headingSpan.sizeChange >= HEADING1_FACTOR -> 1
+                        headingSpan.sizeChange >= HEADING2_FACTOR -> 2
+                        headingSpan.sizeChange >= HEADING3_FACTOR -> 3
                         else -> 0
                     }
                     if (level > 0) {
                         for (l in 0 until level) result.append("#")
                         result.append(" ")
+                        // The heading parse also applies bold, so the bold marker would be
+                        // emitted for every heading and never round-trip (`# x` -> `# **x**`).
+                        headingLine = true
                     }
                 }
             }
@@ -867,7 +970,9 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             }
 
             styleOrder.forEach { style ->
-                if (style in stylesAtI && style !in currentStyles) {
+                if (style in stylesAtI && style !in currentStyles &&
+                    !(headingLine && style == "**") && !(inCodeFence && style == "`")
+                ) {
                     result.append(style)
                     currentStyles = currentStyles + style
                 }
@@ -877,6 +982,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             i++
         }
 
+        if (inCodeFence) result.append("```\n")
         currentStyles.reversed().forEach { result.append(it) }
 
         return result.toString()
@@ -903,9 +1009,9 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 val start = builder.length
                 node.content.forEach { renderNodeToSpannable(it, builder) }
                 val size = when (node.level) {
-                    1 -> 2.0f
-                    2 -> 1.5f
-                    3 -> 1.17f
+                    1 -> HEADING1_FACTOR
+                    2 -> HEADING2_FACTOR
+                    3 -> HEADING3_FACTOR
                     else -> 1.0f
                 }
                 builder.setSpan(RelativeSizeSpan(size), start, builder.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
