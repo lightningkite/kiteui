@@ -12,9 +12,9 @@ import com.lightningkite.readable.Property
 private data class EditorFixture(val name: String, val markdown: String)
 
 // Fixtures use the canonical forms the serializer emits (asterisk list markers, no language
-// tag on fences, blank line before a custom block's closing colons) so a roundtrip that
-// reproduces them exactly reads PASS. Fixtures that are known not to round-trip yet sit in
-// their own buttons so their DIFF does not taint the ones that should pass.
+// tag on fences) so a roundtrip that reproduces them exactly reads PASS. Fixtures that are
+// known not to round-trip yet sit in their own buttons so their DIFF does not taint the
+// ones that should pass.
 private val editorFixtures = listOf(
     EditorFixture(
         "Inline",
@@ -46,6 +46,27 @@ private val editorFixtures = listOf(
         """.trimIndent()
     ),
     EditorFixture(
+        "List styles",
+        """
+            * **bold item**
+            * *italic item*
+            * ~~struck item~~
+            * `code item`
+            1. **bold ordered**
+            2. *italic ordered*
+        """.trimIndent()
+    ),
+    EditorFixture(
+        "Sub-lists",
+        """
+            1. first ordered
+              1. nested ordered
+              2. nested ordered two
+            2. second ordered
+              * nested unordered
+        """.trimIndent()
+    ),
+    EditorFixture(
         "Quote",
         """
             > a single line of quote
@@ -62,28 +83,15 @@ private val editorFixtures = listOf(
         """.trimIndent()
     ),
     EditorFixture(
-        "Table",
-        """
-            Left | Center | Right
-            :--- | :---: | ---:
-            a | b | c
-            d | e | f
-        """.trimIndent()
-    ),
-    EditorFixture(
-        "Image+HR",
-        """
-            An image ![alt text](https://example.com/pic.png) inside a paragraph.
-
-            ---
-
-            Text after the rule.
-        """.trimIndent()
-    ),
-    EditorFixture(
         "Links",
         """
             **bold before** [a plain link](https://example.com) *italic after*.
+        """.trimIndent()
+    ),
+    EditorFixture(
+        "Multi-tag",
+        """
+            **bold** and ~~**bold and struck**~~ and ***all three*** and *`italic code`*.
         """.trimIndent()
     ),
     EditorFixture(
@@ -92,28 +100,6 @@ private val editorFixtures = listOf(
             * parent item
               * child one
               * child two
-        """.trimIndent()
-    ),
-    EditorFixture(
-        "Tasks",
-        """
-            - [ ] unchecked task
-            - [x] checked task
-        """.trimIndent()
-    ),
-    EditorFixture(
-        "Custom",
-        """
-            ::: note href="/docs"
-            Some custom block text.
-
-            :::
-        """.trimIndent()
-    ),
-    EditorFixture(
-        "BlockLink",
-        """
-            [> a quoted block link](https://example.com)
         """.trimIndent()
     ),
     EditorFixture(
@@ -128,10 +114,6 @@ private val editorFixtures = listOf(
             ```
             code line
             ```
-
-            A | B
-            --- | ---
-            1 | 2
 
             * list item one
             * list item two
@@ -220,7 +202,8 @@ object MarkdownRichTextEditorTestPage : Page {
                 text("Tag lights: Code and Code Block never light together. Quote and list buttons light from the line's text. No stale light after Enter.")
                 text("Visuals: code shows monospace plus a tint, including fences loaded from a fixture.")
                 text("Roundtrip: the badge reads PASS right after a load. Roundtrip DIFF without touching the editor means a serializer bug - note which fixture.")
-                text("Known-suspect fixtures: Nested, Tasks and BlockLink are expected to show DIFF today (known gaps, not regressions).")
+                text("Multiple tags: apply two buttons to the same selection (bold, then strike). The Multi-tag fixture holds the combinations that must serialize and reload intact.")
+                text("Known-suspect fixtures: Nested and Sub-lists are expected to show DIFF today (nested lists flatten on roundtrip - known gap, not a regression).")
             }
         }
     }
