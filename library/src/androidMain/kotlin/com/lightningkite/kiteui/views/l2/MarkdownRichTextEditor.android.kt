@@ -348,10 +348,11 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                         val lineEnd0 = s.indexOf('\n', pos + 1).let { if (it == -1) s.length else it }
                         val emptyLine = lineStart0 == pos && lineEnd0 <= pos + 1
                         val continueCode = if (emptyLine) {
-                            // An armed-but-untyped line carries its mark to the new line; a
-                            // plain empty line must not gain code formatting from Enter.
-                            s.getSpans(pos, pos, TypefaceSpan::class.java).any {
-                                it.family == "monospace" && s.getSpanStart(it) == pos
+                            // Enter on an empty line exits the block - unless the block already
+                            // continues below this line (a blank line inside it), where the
+                            // cursor just moves down and the block must stay intact.
+                            s.getSpans(pos + 1, pos + 1, TypefaceSpan::class.java).any {
+                                it.family == "monospace" && s.getSpanEnd(it) > pos + 1
                             }
                         } else {
                             (lineStart0 == pos || s.isCodeLine(lineStart0, pos)) &&
