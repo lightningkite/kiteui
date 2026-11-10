@@ -44,6 +44,7 @@ private val FlattenWhitespace = Regex("\\s+")
 private val LeadingWhitespace = Regex("^(\\s*)")
 private val OrderedListContinue = Regex("^\\d+\\.\\s+.*")
 private val OrderedListPrefix = Regex("^(\\d+)\\.\\s+")
+private val OrderedItemLine = Regex("^(\\s*)(\\d+)\\. ")
 
 @OptIn(com.lightningkite.kiteui.UnsafeModifier::class)
 public actual class MarkdownRichTextEditor actual constructor(context: ElementContext) :
@@ -92,23 +93,58 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
         if (increase) {
             spannable.insert(currentLineStart, "    ")
+            // Indenting an ordered item makes it part of a deeper list, so its number has to
+            // follow that list rather than inherit the parent's.
+            val delta = renumberOrderedListLine(spannable, currentLineStart)
             // The cursor's line starts at or before the cursor, so both ends shift; computed
             // from the pre-insert positions so it holds whether or not the platform shifts too.
-            nativeEditText.setSelection(start + 4, end + 4)
+            nativeEditText.setSelection(start + 4 + delta, end + 4 + delta)
         } else {
             val lineEnd = spannable.indexOf('\n', currentLineStart).let { if (it == -1) spannable.length else it }
             val lineText = spannable.substring(currentLineStart, lineEnd)
             if (lineText.startsWith("    ")) {
                 spannable.delete(currentLineStart, currentLineStart + 4)
+                val delta = renumberOrderedListLine(spannable, currentLineStart)
                 fun shift(boundary: Int) = when {
                     boundary >= currentLineStart + 4 -> boundary - 4
                     boundary > currentLineStart -> currentLineStart
                     else -> boundary
                 }
-                nativeEditText.setSelection(shift(start), shift(end))
+                nativeEditText.setSelection(shift(start) + delta, shift(end) + delta)
             }
         }
         (content as? ContentValue)?.update()
+    }
+
+    /** Rewrites the ordered-list number on the line at [lineStart] to continue the list
+     *  directly above it at the same indent, or to start at 1 when there is none - so
+     *  indenting an item begins a sublist instead of inheriting the parent's numbering.
+     *  Returns how many characters the line gained or lost. */
+    private fun renumberOrderedListLine(spannable: Editable, lineStart: Int): Int {
+        if (lineStart >= spannable.length) return 0
+        val lineEnd = spannable.indexOf('\n', lineStart).let { if (it == -1) spannable.length else it }
+        val match = OrderedItemLine.find(spannable.substring(lineStart, lineEnd)) ?: return 0
+        val indent = match.groupValues[1]
+
+        var target = 1
+        if (lineStart > 0) {
+            val prevStart = if (lineStart >= 2) {
+                val nl = spannable.lastIndexOf('\n', lineStart - 2)
+                if (nl == -1) 0 else nl + 1
+            } else 0
+            val prevMatch = OrderedItemLine.find(spannable.substring(prevStart, lineStart - 1))
+            val prevNumber = prevMatch?.groupValues?.get(2)?.toIntOrNull()
+            if (prevMatch != null && prevMatch.groupValues[1] == indent && prevNumber != null) {
+                target = prevNumber + 1
+            }
+        }
+
+        val oldNumber = match.groupValues[2]
+        val newNumber = target.toString()
+        if (oldNumber == newNumber) return 0
+        val digitsStart = lineStart + indent.length
+        spannable.replace(digitsStart, digitsStart + oldNumber.length, newNumber)
+        return newNumber.length - oldNumber.length
     }
 
     // Native Android EditText to handle the typing and spans
@@ -834,9 +870,16 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             val lastNewline = spannable.lastIndexOf('\n', start - 1)
             if (lastNewline == -1) 0 else lastNewline + 1
         } else 0
-        if (spannable.lineStartsWith(lineStart, "> ")) tags.add(RichTextTags.QUOTE)
-        if (spannable.lineStartsWith(lineStart, "* ")) tags.add(RichTextTags.UNORDERED_LIST)
-        else if (spannable.startsOrderedListAt(lineStart)) tags.add(RichTextTags.ORDERED_LIST)
+        // Nested items carry their indent before the marker.
+        var markerStart = lineStart
+        while (markerStart < spannable.length &&
+            (spannable[markerStart] == ' ' || spannable[markerStart] == '\t')
+        ) {
+            markerStart++
+        }
+        if (spannable.lineStartsWith(markerStart, "> ")) tags.add(RichTextTags.QUOTE)
+        if (spannable.lineStartsWith(markerStart, "* ")) tags.add(RichTextTags.UNORDERED_LIST)
+        else if (spannable.startsOrderedListAt(markerStart)) tags.add(RichTextTags.ORDERED_LIST)
 
         // A fully-monospace line is a fenced code block; inline `code` is monospace that does
         // not fill its line. The two are mutually exclusive so one press never lights both.
@@ -1026,16 +1069,26 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         return builder
     }
 
-    /** Appends one newline after [from], first dropping the blank lines that paragraph
-     *  children leave behind - a list item contributes a single line break, not three. */
-    private fun SpannableStringBuilder.appendSingleNewline(from: Int) {
-        while (length > from && this[length - 1] == '\n') {
-            delete(length - 1, length)
+    /** Renders a list item's children: blocks inside an item carry no trailing blank lines of
+     *  their own - a nested list follows on the next line, other blocks after a blank line -
+     *  and the item itself contributes a single line break. */
+    private fun SpannableStringBuilder.appendItemChildren(children: List<MarkdownNode>, depth: Int) {
+        children.forEachIndexed { index, child ->
+            val childStart = length
+            val isList = child is MarkdownNode.OrderedList || child is MarkdownNode.UnorderedList
+            renderNodeToSpannable(child, this, if (isList) depth + 1 else depth)
+            while (length > childStart && this[length - 1] == '\n') {
+                delete(length - 1, length)
+            }
+            if (index < children.lastIndex) {
+                val next = children[index + 1]
+                append(if (next is MarkdownNode.OrderedList || next is MarkdownNode.UnorderedList) "\n" else "\n\n")
+            }
         }
         append("\n")
     }
 
-    private fun renderNodeToSpannable(node: MarkdownNode, builder: SpannableStringBuilder) {
+    private fun renderNodeToSpannable(node: MarkdownNode, builder: SpannableStringBuilder, depth: Int = 0) {
         when (node) {
             is MarkdownNode.Document -> node.children.forEach { renderNodeToSpannable(it, builder) }
             is MarkdownNode.Paragraph -> {
@@ -1091,29 +1144,25 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
             is MarkdownNode.OrderedList -> {
                 node.items.forEachIndexed { index, item ->
+                    builder.append("  ".repeat(depth))
                     builder.append("${index + node.startNumber}. ")
-                    renderNodeToSpannable(item, builder)
+                    renderNodeToSpannable(item, builder, depth)
                 }
             }
             is MarkdownNode.UnorderedList -> {
                 node.items.forEach { item ->
+                    builder.append("  ".repeat(depth))
                     builder.append("* ")
-                    renderNodeToSpannable(item, builder)
+                    renderNodeToSpannable(item, builder, depth)
                 }
             }
 
 
-            is MarkdownNode.ListItem -> {
-                val itemStart = builder.length
-                node.children.forEach { renderNodeToSpannable(it, builder) }
-                builder.appendSingleNewline(itemStart)
-            }
+            is MarkdownNode.ListItem -> builder.appendItemChildren(node.children, depth)
 
             is MarkdownNode.TaskListItem -> {
                 builder.append(if (node.checked) "☑ " else "☐ ")
-                val itemStart = builder.length
-                node.children.forEach { renderNodeToSpannable(it, builder) }
-                builder.appendSingleNewline(itemStart)
+                builder.appendItemChildren(node.children, depth)
             }
 
             is MarkdownNode.Link -> {
