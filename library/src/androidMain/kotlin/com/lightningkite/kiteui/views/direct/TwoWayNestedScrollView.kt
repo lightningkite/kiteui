@@ -901,6 +901,13 @@ public class TwoWayNestedScrollView @JvmOverloads constructor(
                     }
                 }
                 if (mIsBeingDragged) {
+                    // A locked axis swallows its delta instead of forwarding it: the scroller
+                    // cannot move on that axis, so anything passed on would only scroll the
+                    // nested parent - a horizontal toolbar's vertical motion scrolling the
+                    // page behind it. The slop checks already keep a strictly-locked-axis
+                    // gesture from being claimed in the first place.
+                    if (lockX) deltaX = 0
+                    if (lockY) deltaY = 0
                     // Start with nested pre scrolling
                     if (dispatchNestedPreScroll(
                             deltaX, deltaY, mScrollConsumed, mScrollOffset,
@@ -1015,8 +1022,10 @@ public class TwoWayNestedScrollView @JvmOverloads constructor(
             MotionEvent.ACTION_UP -> {
                 val velocityTracker = mVelocityTracker
                 velocityTracker!!.computeCurrentVelocity(1000, mMaximumVelocity.toFloat())
-                val initialVelocityX = velocityTracker.getXVelocity(mActivePointerId).toInt()
-                val initialVelocityY = velocityTracker.getYVelocity(mActivePointerId).toInt()
+                // Locked axes cannot fling; zeroing here keeps the velocity out of the
+                // pre-fling offer to parents, the nested fling, and fling() below.
+                val initialVelocityX = if (lockX) 0 else velocityTracker.getXVelocity(mActivePointerId).toInt()
+                val initialVelocityY = if (lockY) 0 else velocityTracker.getYVelocity(mActivePointerId).toInt()
                 if ((abs(initialVelocityX.toDouble()) >= mMinimumVelocity) || (abs(initialVelocityY.toDouble()) >= mMinimumVelocity)) {
                     if (!dispatchNestedPreFling(-initialVelocityX.toFloat(), -initialVelocityY.toFloat())) {
                         dispatchNestedFling(-initialVelocityX.toFloat(), -initialVelocityY.toFloat(), true)
@@ -2210,10 +2219,14 @@ public class TwoWayNestedScrollView @JvmOverloads constructor(
      * which means we want to scroll towards the top.
      */
     internal fun fling(velocityX: Int, velocityY: Int) {
+        // A locked axis cannot fling, whatever path offered the velocity (touch-up or a
+        // descendant's onNestedFling).
+        val vx = if (lockX) 0 else velocityX
+        val vy = if (lockY) 0 else velocityY
         if (childCount > 0) {
             mScroller!!.fling(
                 scrollX, scrollY,  // start
-                velocityX, velocityY,  // velocities
+                vx, vy,  // velocities
                 Int.MIN_VALUE, Int.MAX_VALUE,  // x
                 Int.MIN_VALUE, Int.MAX_VALUE,  // y
                 0, 0
