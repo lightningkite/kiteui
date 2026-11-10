@@ -28,6 +28,20 @@ import org.w3c.dom.parsing.DOMParser
 import kotlin.coroutines.CoroutineContext
 import kotlin.js.json
 
+/** turndown pads list markers to a four-column width ('*   text', '1.  text'); the canonical
+ *  form used by the Android serializer and the fixtures is a single space, so collapse the
+ *  padding back at line starts. The number itself is kept - only the spacing is normalized.
+ *  Quote prefixes are passed through, and lines that hold only the padding turndown leaves
+ *  on blank lines inside a list item are emptied. */
+private fun canonicalizeListMarkers(markdown: String): String = markdown
+    .replace(Regex("""^[ \t]+$""", RegexOption.MULTILINE)) { "" }
+    .replace(Regex("""^([ \t]*(?:>[ \t]*)*)(\d+)\. +""", RegexOption.MULTILINE)) {
+        it.groupValues[1] + it.groupValues[2] + ". "
+    }
+    .replace(Regex("""^([ \t]*(?:>[ \t]*)*)\* +""", RegexOption.MULTILINE)) {
+        it.groupValues[1] + "* "
+    }
+
 
 @OptIn(UnsafeModifier::class)
 public actual class MarkdownRichTextEditor actual constructor(context: ElementContext) :
@@ -80,7 +94,13 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
     ).also { svc ->
         svc.keep(arrayOf("u", "sup", "sub", "br"))
         val strikethroughRule: dynamic = js("{}")
-        strikethroughRule.filter = arrayOf("s", "del")
+        // The GFM flavour renders ~~x~~ as <span class="user-del">, not as del/s, so the
+        // filter has to recognize the class too or strikethrough silently drops on roundtrip.
+        strikethroughRule.filter = { node: dynamic ->
+            val name = node.nodeName as? String
+            name == "DEL" || name == "S" || name == "STRIKE" ||
+                    (name == "SPAN" && node.classList.contains("user-del"))
+        }
         strikethroughRule.replacement = { content: String, _: dynamic, _: dynamic -> "~~$content~~" }
         svc.addRule("strikethrough", strikethroughRule)
         val preRule: dynamic = js("{}")
@@ -301,7 +321,9 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                         val safeBody = tempDoc.body ?: throw Exception("DOMParser returned null body")
 
                         // B. Convert to Markdown using the sanitized DOM body directly
-                        val markdown = htmlToMarkdownProcessor.turndown(safeBody.asDynamic()) as? String ?: ""
+                        val markdown = canonicalizeListMarkers(
+                            htmlToMarkdownProcessor.turndown(safeBody.asDynamic()) as? String ?: ""
+                        )
                         if (markdown.isBlank()) throw Exception("Turndown returned empty markdown")
 
                         // C. Convert pure Markdown back to Safe HTML native to your editor
@@ -460,7 +482,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 val cleanedHtml = rawHtml.replace("\u200B", "")
 
                 val md = htmlToMarkdownProcessor.turndown(cleanedHtml)
-                return md
+                return canonicalizeListMarkers(md)
             }
             set(value) {
                 fun String.normalizeForComparison(): String {

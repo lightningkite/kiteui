@@ -1105,9 +1105,9 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             val childStart = length
             val isList = child is MarkdownNode.OrderedList || child is MarkdownNode.UnorderedList
             // Only the first block continues the marker's line; later ones start a new line and
-            // must align under the marker (two spaces per level, the indent the parser strips).
-            // Nested lists indent themselves through the depth they are rendered with.
-            if (index > 0 && !isList) append("  ".repeat(depth + 1))
+            // must align under the marker (four spaces per level, the indent the parser strips
+            // back down). Nested lists indent themselves through the depth they render with.
+            if (index > 0 && !isList) append("    ".repeat(depth + 1))
             renderNodeToSpannable(child, this, if (isList) depth + 1 else depth)
             while (length > childStart && this[length - 1] == '\n') {
                 delete(length - 1, length)
@@ -1120,9 +1120,31 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         append("\n")
     }
 
+    /** A list item holding more than one block ends with a blank line before the next item -
+     *  that is what the web serializer emits for the same item, and without it the two
+     *  platforms disagree on the markdown. Items whose last block is a nested list join
+     *  without a blank there, so they are exempt. */
+    private fun SpannableStringBuilder.appendBlankAfterMultiBlockItem(
+        item: MarkdownNode.ListItem,
+        hasNextItem: Boolean,
+    ) {
+        if (!hasNextItem || item.children.size <= 1) return
+        val last = item.children.last()
+        if (last is MarkdownNode.OrderedList || last is MarkdownNode.UnorderedList) return
+        append("\n")
+    }
+
     private fun renderNodeToSpannable(node: MarkdownNode, builder: SpannableStringBuilder, depth: Int = 0) {
         when (node) {
-            is MarkdownNode.Document -> node.children.forEach { renderNodeToSpannable(it, builder) }
+            is MarkdownNode.Document -> node.children.forEachIndexed { index, child ->
+                renderNodeToSpannable(child, builder, depth)
+                // Consecutive top-level lists are serialized with a blank line between them,
+                // which is what the web serializer emits for the same document.
+                val next = node.children.getOrNull(index + 1)
+                val childIsList = child is MarkdownNode.OrderedList || child is MarkdownNode.UnorderedList
+                val nextIsList = next is MarkdownNode.OrderedList || next is MarkdownNode.UnorderedList
+                if (childIsList && nextIsList) builder.append("\n")
+            }
             is MarkdownNode.Paragraph -> {
                 node.content.forEach { renderNodeToSpannable(it, builder) }
                 builder.append("\n\n")
@@ -1176,17 +1198,19 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
             is MarkdownNode.OrderedList -> {
                 node.items.forEachIndexed { index, item ->
-                    builder.append("  ".repeat(depth))
+                    builder.append("    ".repeat(depth))
                     builder.append("${index + node.startNumber}. ")
                     renderNodeToSpannable(item, builder, depth)
+                    builder.appendBlankAfterMultiBlockItem(item, index < node.items.lastIndex)
                 }
             }
             is MarkdownNode.UnorderedList -> {
-                node.items.forEach { item ->
-                    builder.append("  ".repeat(depth))
+                node.items.forEachIndexed { index, item ->
+                    builder.append("    ".repeat(depth))
                     // Displayed as a bullet; the serializer writes it back as the asterisk.
                     builder.append("• ")
                     renderNodeToSpannable(item, builder, depth)
+                    builder.appendBlankAfterMultiBlockItem(item, index < node.items.lastIndex)
                 }
             }
 
