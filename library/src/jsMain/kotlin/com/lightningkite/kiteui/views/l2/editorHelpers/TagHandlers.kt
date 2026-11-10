@@ -382,7 +382,7 @@ internal fun MarkdownRichTextEditor.getTagForNode(node: Node?): RichTextTags? {
         }
 
         "PRE" -> RichTextTags.CODE_BLOCK
-        "BLOCKQUOTE" -> RichTextTags.QOUTE
+        "BLOCKQUOTE" -> RichTextTags.QUOTE
         "LI" -> getListItemTag(node)
         else -> null
     }

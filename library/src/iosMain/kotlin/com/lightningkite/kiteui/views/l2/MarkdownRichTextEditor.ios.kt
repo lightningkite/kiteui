@@ -1,7 +1,6 @@
 package com.lightningkite.kiteui.views.l2
 
 import com.lightningkite.kiteui.models.*
-import com.lightningkite.kiteui.reactive.Action
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.markdown.MarkdownNode
@@ -10,7 +9,6 @@ import com.lightningkite.reactive.core.BaseListenable
 import com.lightningkite.reactive.core.MutableReactiveValue
 import com.lightningkite.reactive.core.Signal
 import kotlinx.cinterop.*
-import kotlinx.coroutines.launch
 import platform.Foundation.*
 import platform.UIKit.*
 import platform.darwin.NSObject
@@ -54,8 +52,6 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
     private var recursive = false
     internal val currentSelectedRichTextTags = Signal<Set<RichTextTags>>(emptySet())
-
-    internal var linkToolbarButton: Element? = null
 
     public actual var suggestionHandler: SuggestionHandler? = null
 
@@ -214,18 +210,21 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                     recursive = true
                     // Mutate the attributed string, not `text =`: assigning plain text would
                     // strip every attribute in the document.
-                    val mAttr = NSMutableAttributedString.create(attributedString = textView.attributedText)
-                    if (trimmed == "* ") {
-                        mAttr.replaceCharactersInRange(NSMakeRange(lineStart, location - lineStart), withString = "")
-                        textView.attributedText = mAttr
-                        textView.selectedRange = NSMakeRange(lineStart, 0u)
-                    } else {
-                        val insert = "\n$indent* "
-                        mAttr.replaceCharactersInRange(shouldChangeTextInRange, withString = insert)
-                        textView.attributedText = mAttr
-                        textView.selectedRange = NSMakeRange(location + insert.length.toULong(), 0u)
+                    try {
+                        val mAttr = NSMutableAttributedString.create(attributedString = textView.attributedText)
+                        if (trimmed == "* ") {
+                            mAttr.replaceCharactersInRange(NSMakeRange(lineStart, location - lineStart), withString = "")
+                            textView.attributedText = mAttr
+                            textView.selectedRange = NSMakeRange(lineStart, 0u)
+                        } else {
+                            val insert = "\n$indent* "
+                            mAttr.replaceCharactersInRange(shouldChangeTextInRange, withString = insert)
+                            textView.attributedText = mAttr
+                            textView.selectedRange = NSMakeRange(location + insert.length.toULong(), 0u)
+                        }
+                    } finally {
+                        recursive = false
                     }
-                    recursive = false
                     // Programmatic text changes do not reach textViewDidChange; notify here.
                     (content as? ContentValue)?.update()
                     refreshPlaceholder()
@@ -235,18 +234,21 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                     if (match != null) {
                         recursive = true
                         val num = match.groupValues[1].toInt()
-                        val mAttr = NSMutableAttributedString.create(attributedString = textView.attributedText)
-                        if (trimmed.length <= match.value.length) {
-                            mAttr.replaceCharactersInRange(NSMakeRange(lineStart, location - lineStart), withString = "")
-                            textView.attributedText = mAttr
-                            textView.selectedRange = NSMakeRange(lineStart, 0u)
-                        } else {
-                            val insert = "\n$indent${num + 1}. "
-                            mAttr.replaceCharactersInRange(shouldChangeTextInRange, withString = insert)
-                            textView.attributedText = mAttr
-                            textView.selectedRange = NSMakeRange(location + insert.length.toULong(), 0u)
+                        try {
+                            val mAttr = NSMutableAttributedString.create(attributedString = textView.attributedText)
+                            if (trimmed.length <= match.value.length) {
+                                mAttr.replaceCharactersInRange(NSMakeRange(lineStart, location - lineStart), withString = "")
+                                textView.attributedText = mAttr
+                                textView.selectedRange = NSMakeRange(lineStart, 0u)
+                            } else {
+                                val insert = "\n$indent${num + 1}. "
+                                mAttr.replaceCharactersInRange(shouldChangeTextInRange, withString = insert)
+                                textView.attributedText = mAttr
+                                textView.selectedRange = NSMakeRange(location + insert.length.toULong(), 0u)
+                            }
+                        } finally {
+                            recursive = false
                         }
-                        recursive = false
                         (content as? ContentValue)?.update()
                         refreshPlaceholder()
                         return false
@@ -260,135 +262,73 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
     init {
         nativeTextView.delegate = delegate
 
+        val selectedTags = currentSelectedRichTextTags
         scrollingHorizontally.row {
-            button {
-                applyDynamicTheme {
-                    if (currentSelectedRichTextTags.invoke().contains(RichTextTags.HEADER1)) SelectedSemantic else null
+            // Local rather than a member extension: inside these lambdas the DSL marker blocks
+            // the outer MarkdownRichTextEditor instance, so a member would need an explicit
+            // receiver at every call. The action takes the editor as its receiver instead.
+            fun formatToolbarButton(
+                icon: Icon,
+                description: String,
+                tag: RichTextTags? = null,
+                action: MarkdownRichTextEditor.() -> Unit,
+            ): Element = button {
+                if (tag != null) {
+                    applyDynamicTheme {
+                        if (selectedTags().contains(tag)) SelectedSemantic else null
+                    }
                 }
-                icon(Icon.header1, "Header 1")
-                onClick {
-                    toggleAttribute(
-                        NSFontAttributeName,
-                        UIFont.boldSystemFontOfSize(UIFont.systemFontSize * 2.0),
-                        RichTextTags.HEADER1
-                    )
-                }
+                icon(icon, description)
+                onClick { action(this@MarkdownRichTextEditor) }
             }
-            button {
-                applyDynamicTheme {
-                    if (currentSelectedRichTextTags.invoke().contains(RichTextTags.HEADER2)) SelectedSemantic else null
-                }
-                icon(Icon.header2, "Header 2")
-                onClick {
-                    toggleAttribute(
-                        NSFontAttributeName,
-                        UIFont.boldSystemFontOfSize(UIFont.systemFontSize * 1.5),
-                        RichTextTags.HEADER2
-                    )
-                }
+            formatToolbarButton(Icon.header1, "Header 1", RichTextTags.HEADER1) {
+                toggleAttribute(
+                    NSFontAttributeName,
+                    UIFont.boldSystemFontOfSize(UIFont.systemFontSize * HEADING1_FACTOR.toDouble()),
+                    RichTextTags.HEADER1
+                )
             }
-            button {
-                applyDynamicTheme {
-                    if (currentSelectedRichTextTags.invoke().contains(RichTextTags.HEADER3)) SelectedSemantic else null
-                }
-                icon(Icon.header3, "Header 3")
-                onClick {
-                    toggleAttribute(
-                        NSFontAttributeName,
-                        UIFont.boldSystemFontOfSize(UIFont.systemFontSize * 1.17),
-                        RichTextTags.HEADER3
-                    )
-                }
+            formatToolbarButton(Icon.header2, "Header 2", RichTextTags.HEADER2) {
+                toggleAttribute(
+                    NSFontAttributeName,
+                    UIFont.boldSystemFontOfSize(UIFont.systemFontSize * HEADING2_FACTOR.toDouble()),
+                    RichTextTags.HEADER2
+                )
             }
-            button {
-                applyDynamicTheme {
-                    if (currentSelectedRichTextTags.invoke().contains(RichTextTags.BOLD)) SelectedSemantic else null
-                }
-                icon(Icon.bold, "Bold")
-                onClick { toggleFontTrait(UIFontDescriptorTraitBold, RichTextTags.BOLD) }
+            formatToolbarButton(Icon.header3, "Header 3", RichTextTags.HEADER3) {
+                toggleAttribute(
+                    NSFontAttributeName,
+                    UIFont.boldSystemFontOfSize(UIFont.systemFontSize * HEADING3_FACTOR.toDouble()),
+                    RichTextTags.HEADER3
+                )
             }
-            button {
-                applyDynamicTheme {
-                    if (currentSelectedRichTextTags.invoke().contains(RichTextTags.ITALIC)) SelectedSemantic else null
-                }
-                icon(Icon.italic, "Italic")
-                onClick { toggleFontTrait(UIFontDescriptorTraitItalic, RichTextTags.ITALIC) }
+            formatToolbarButton(Icon.bold, "Bold", RichTextTags.BOLD) {
+                toggleFontTrait(UIFontDescriptorTraitBold, RichTextTags.BOLD)
             }
-            button {
-                applyDynamicTheme {
-                    if (currentSelectedRichTextTags.invoke()
-                            .contains(RichTextTags.STRIKETHROUGH)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.strikeThrough, "Strikethrough")
-                onClick {
-                    toggleAttribute(
-                        NSStrikethroughStyleAttributeName,
-                        NSUnderlineStyleSingle,
-                        RichTextTags.STRIKETHROUGH
-                    )
-                }
+            formatToolbarButton(Icon.italic, "Italic", RichTextTags.ITALIC) {
+                toggleFontTrait(UIFontDescriptorTraitItalic, RichTextTags.ITALIC)
             }
-            button {
-                applyDynamicTheme {
-                    if (currentSelectedRichTextTags.invoke().contains(RichTextTags.QOUTE)) SelectedSemantic else null
-                }
-                icon(Icon.qoute, "Quote")
-                onClick { insertLinePrefix("> ") }
+            formatToolbarButton(Icon.strikeThrough, "Strikethrough", RichTextTags.STRIKETHROUGH) {
+                toggleAttribute(NSStrikethroughStyleAttributeName, NSUnderlineStyleSingle, RichTextTags.STRIKETHROUGH)
             }
-            button {
-                applyDynamicTheme {
-                    if (currentSelectedRichTextTags.invoke().contains(RichTextTags.UNORDERED_LIST)) SelectedSemantic else null
-                }
-                icon(Icon.unorderedList, "Unordered List")
-                onClick { insertList(ordered = false) }
+            formatToolbarButton(Icon.quote, "Quote", RichTextTags.QUOTE) { insertLinePrefix("> ") }
+            formatToolbarButton(Icon.unorderedList, "Unordered List", RichTextTags.UNORDERED_LIST) {
+                insertList(ordered = false)
             }
-            button {
-                applyDynamicTheme {
-                    if (currentSelectedRichTextTags.invoke().contains(RichTextTags.ORDERED_LIST)) SelectedSemantic else null
-                }
-                icon(Icon.orderList, "Ordered List")
-                onClick { insertList(ordered = true) }
+            formatToolbarButton(Icon.orderedList, "Ordered List", RichTextTags.ORDERED_LIST) {
+                insertList(ordered = true)
             }
-            button {
-                applyDynamicTheme { null }
-                icon(Icon.chevronRight, "Indent")
-                onClick { modifyIndent(true) }
+            formatToolbarButton(Icon.chevronRight, "Indent") { modifyIndent(true) }
+            formatToolbarButton(Icon.chevronLeft, "Outdent") { modifyIndent(false) }
+            formatToolbarButton(Icon.code, "Code", RichTextTags.CODE) {
+                toggleAttribute(
+                    NSFontAttributeName,
+                    UIFont.monospacedSystemFontOfSize(UIFont.systemFontSize, UIFontWeightRegular),
+                    RichTextTags.CODE
+                )
             }
-            button {
-                applyDynamicTheme { null }
-                icon(Icon.chevronLeft, "Outdent")
-                onClick { modifyIndent(false) }
-            }
-            button {
-                applyDynamicTheme {
-                    if (currentSelectedRichTextTags.invoke().contains(RichTextTags.CODE)) SelectedSemantic else null
-                }
-                icon(Icon.code, "Code")
-                onClick {
-                    toggleAttribute(
-                        NSFontAttributeName,
-                        UIFont.monospacedSystemFontOfSize(UIFont.systemFontSize, UIFontWeightRegular),
-                        RichTextTags.CODE
-                    )
-                }
-            }
-            this@MarkdownRichTextEditor.linkToolbarButton = (button {
-                applyDynamicTheme {
-                    if (currentSelectedRichTextTags.invoke().contains(RichTextTags.LINK)) SelectedSemantic else null
-                }
-                icon(Icon.link, "Insert Link")
-                onClick { this@MarkdownRichTextEditor.insertLink() }
-            } as Element)
-            button {
-                applyDynamicTheme {
-                    if (currentSelectedRichTextTags.invoke()
-                            .contains(RichTextTags.CODE_BLOCK)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.codeBlock, "Code Block")
-                onClick { toggleCodeBlock() }
-            }
+            formatToolbarButton(Icon.link, "Insert Link", RichTextTags.LINK) { insertLink() }
+            formatToolbarButton(Icon.codeBlock, "Code Block", RichTextTags.CODE_BLOCK) { toggleCodeBlock() }
         }
 
         addChild(object : NativeElement(context) {
@@ -414,8 +354,11 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                     val selectedRange = nativeTextView.selectedRange
 
                     recursive = true
-                    nativeTextView.attributedText = parseMarkdownToAttributedString(value)
-                    recursive = false
+                    try {
+                        nativeTextView.attributedText = parseMarkdownToAttributedString(value)
+                    } finally {
+                        recursive = false
+                    }
 
                     // The new text can be shorter than the old selection; clamp or UITextView
                     // gets an out-of-bounds range.
@@ -778,7 +721,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             val newline = text.lastIndexOf('\n', location - 1)
             if (newline == -1) 0 else newline + 1
         } else 0
-        if (text.startsWith("> ", lineStart)) tags.add(RichTextTags.QOUTE)
+        if (text.startsWith("> ", lineStart)) tags.add(RichTextTags.QUOTE)
         if (text.startsWith("* ", lineStart)) tags.add(RichTextTags.UNORDERED_LIST)
         else if (isOrderedPrefixAt(text, lineStart)) tags.add(RichTextTags.ORDERED_LIST)
 

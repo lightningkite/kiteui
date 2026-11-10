@@ -125,163 +125,45 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 el?.focus()
             }
         }
+        val selectedTags = currentSelectedRichTextTags
         scrollingHorizontally.row {
-            button {
+            // Local rather than a member extension: inside these lambdas the DSL marker blocks
+            // the outer MarkdownRichTextEditor instance, so a member would need an explicit
+            // receiver at every call. The action takes the editor as its receiver instead.
+            // Return type is FQN: this file imports org.w3c.dom.Element, which shadows the bare name.
+            fun formatToolbarButton(
+                icon: Icon,
+                description: String,
+                tag: RichTextTags? = null,
+                action: MarkdownRichTextEditor.() -> Unit,
+            ): com.lightningkite.kiteui.views.Element = button {
                 native.addEventListener("mousedown") { it.preventDefault() }
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags.invoke().contains(RichTextTags.HEADER1))
-                        SelectedSemantic else null
+                if (tag != null) {
+                    applyDynamicTheme {
+                        if (selectedTags().contains(tag)) SelectedSemantic else null
+                    }
                 }
-                icon(Icon.header1, "Header 1")
-                onClick {
-                    this@MarkdownRichTextEditor.insertHtmlElement("h1")
-                }
+                icon(icon, description)
+                onClick { action(this@MarkdownRichTextEditor) }
             }
-            button {
-                native.addEventListener("mousedown") { it.preventDefault() }
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags()
-                            .contains(RichTextTags.HEADER2)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.header2, "Header 2")
-                onClick {
-                    this@MarkdownRichTextEditor.insertHtmlElement("h2")
-                }
+            formatToolbarButton(Icon.header1, "Header 1", RichTextTags.HEADER1) { insertHtmlElement("h1") }
+            formatToolbarButton(Icon.header2, "Header 2", RichTextTags.HEADER2) { insertHtmlElement("h2") }
+            formatToolbarButton(Icon.header3, "Header 3", RichTextTags.HEADER3) { insertHtmlElement("h3") }
+            formatToolbarButton(Icon.bold, "Bold", RichTextTags.BOLD) { insertHtmlElement("strong") }
+            formatToolbarButton(Icon.italic, "Italic", RichTextTags.ITALIC) { insertHtmlElement("em") }
+            formatToolbarButton(Icon.strikeThrough, "Strikethrough", RichTextTags.STRIKETHROUGH) { insertHtmlElement("s") }
+            formatToolbarButton(Icon.quote, "Quote", RichTextTags.QUOTE) { insertHtmlElement("blockquote") }
+            formatToolbarButton(Icon.unorderedList, "Unordered List", RichTextTags.UNORDERED_LIST) {
+                insertList(ordered = false)
             }
-            button {
-                native.addEventListener("mousedown") { it.preventDefault() }
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags()
-                            .contains(RichTextTags.HEADER3)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.header3, "Header 3")
-                onClick {
-                    this@MarkdownRichTextEditor.insertHtmlElement("h3")
-                }
+            formatToolbarButton(Icon.orderedList, "Ordered List", RichTextTags.ORDERED_LIST) {
+                insertList(ordered = true)
             }
-            button {
-                native.addEventListener("mousedown") { it.preventDefault() }
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags()
-                            .contains(RichTextTags.BOLD)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.bold, "Bold")
-                onClick {
-                    this@MarkdownRichTextEditor.insertHtmlElement("strong")
-                }
-            }
-            button {
-                native.addEventListener("mousedown") { it.preventDefault() }
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags()
-                            .contains(RichTextTags.ITALIC)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.italic, "Italic")
-                onClick {
-                    this@MarkdownRichTextEditor.insertHtmlElement("em")
-                }
-            }
-
-            button {
-                native.addEventListener("mousedown") { it.preventDefault() }
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags()
-                            .contains(RichTextTags.STRIKETHROUGH)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.strikeThrough, "strikethrough")
-                onClick { this@MarkdownRichTextEditor.insertHtmlElement("s") }
-            }
-
-            button {
-                native.addEventListener("mousedown") { it.preventDefault() }
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags()
-                            .contains(RichTextTags.QOUTE)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.qoute, "Quote")
-                onClick { this@MarkdownRichTextEditor.insertHtmlElement("blockquote") }
-            }
-
-            button {
-                native.addEventListener("mousedown") { it.preventDefault() }
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags()
-                            .contains(RichTextTags.UNORDERED_LIST)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.unorderedList, "Unordered List")
-                onClick {
-                    this@MarkdownRichTextEditor.insertList(ordered = false)
-                }
-            }
-            button {
-                native.addEventListener("mousedown") { it.preventDefault() }
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags()
-                            .contains(RichTextTags.ORDERED_LIST)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.orderList, "Ordered List")
-                onClick {
-                    this@MarkdownRichTextEditor.insertList(ordered = true)
-                }
-            }
-            button {
-                native.addEventListener("mousedown") { it.preventDefault() }
-                applyDynamicTheme { null }
-                icon(Icon.chevronRight, "Indent")
-                onClick { this@MarkdownRichTextEditor.modifyIndent(true) }
-            }
-            button {
-                native.addEventListener("mousedown") { it.preventDefault() }
-                applyDynamicTheme { null }
-                icon(Icon.chevronLeft, "Outdent")
-                onClick { this@MarkdownRichTextEditor.modifyIndent(false) }
-            }
-            button {
-                native.addEventListener("mousedown") { it.preventDefault() }
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags()
-                            .contains(RichTextTags.CODE)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.code, "Code")
-                onClick {
-                    this@MarkdownRichTextEditor.insertHtmlElement("code")
-
-                }
-            }
-            button {
-                native.addEventListener("mousedown") { it.preventDefault() }
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags()
-                            .contains(RichTextTags.CODE_BLOCK)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.codeBlock, "Code Block")
-                onClick {
-                    this@MarkdownRichTextEditor.insertHtmlElement("pre")
-
-                }
-            }
-            this@MarkdownRichTextEditor.linkToolbarButton = (button {
-                native.addEventListener("mousedown") { it.preventDefault() }
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags()
-                            .contains(RichTextTags.LINK)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.link, "Insert Link")
-                onClick {
-                    this@MarkdownRichTextEditor.openLinkEditor()
-                }
-            } as com.lightningkite.kiteui.views.Element)
+            formatToolbarButton(Icon.chevronRight, "Indent") { modifyIndent(true) }
+            formatToolbarButton(Icon.chevronLeft, "Outdent") { modifyIndent(false) }
+            formatToolbarButton(Icon.code, "Code", RichTextTags.CODE) { insertHtmlElement("code") }
+            this@MarkdownRichTextEditor.linkToolbarButton = formatToolbarButton(Icon.link, "Insert Link", RichTextTags.LINK) { openLinkEditor() }
+            formatToolbarButton(Icon.codeBlock, "Code Block", RichTextTags.CODE_BLOCK) { insertHtmlElement("pre") }
         }
     }
 

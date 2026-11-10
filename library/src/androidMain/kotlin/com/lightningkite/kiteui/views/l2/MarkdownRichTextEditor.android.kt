@@ -1,6 +1,5 @@
 package com.lightningkite.kiteui.views.l2
 
-import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.text.Editable
@@ -13,17 +12,12 @@ import android.text.style.StyleSpan
 import android.text.style.TypefaceSpan
 import android.text.style.UnderlineSpan
 import android.text.style.URLSpan
-import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.EditText
-import androidx.core.graphics.TypefaceCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import com.lightningkite.kiteui.models.Align
 import com.lightningkite.kiteui.views.direct.SlightlyModifiedLinearLayout
 import com.lightningkite.kiteui.views.direct.SimplifiedLinearLayout
@@ -31,13 +25,11 @@ import com.lightningkite.kiteui.models.DialogSemantic
 import com.lightningkite.kiteui.models.Icon
 import com.lightningkite.kiteui.models.SelectedSemantic
 
-import com.lightningkite.kiteui.reactive.Action
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.direct.icon
 import com.lightningkite.kiteui.markdown.MarkdownNode
 import com.lightningkite.kiteui.markdown.MarkdownParser
-import com.lightningkite.kiteui.models.Theme
 import com.lightningkite.kiteui.models.ThemeAndBack
 import com.lightningkite.kiteui.models.ThemeDerivation
 import com.lightningkite.kiteui.models.applyAlpha
@@ -46,9 +38,11 @@ import com.lightningkite.reactive.context.onRemove
 import com.lightningkite.reactive.core.BaseListenable
 import com.lightningkite.reactive.core.MutableReactiveValue
 import com.lightningkite.reactive.core.Signal
-import kotlinx.coroutines.launch
 
 private val FlattenWhitespace = Regex("\\s+")
+private val LeadingWhitespace = Regex("^(\\s*)")
+private val OrderedListContinue = Regex("^\\d+\\.\\s+.*")
+private val OrderedListPrefix = Regex("^(\\d+)\\.\\s+")
 
 @OptIn(com.lightningkite.kiteui.UnsafeModifier::class)
 public actual class MarkdownRichTextEditor actual constructor(context: ElementContext) :
@@ -77,8 +71,6 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
     private var recursive = false
 
     internal val currentSelectedRichTextTags = Signal<Set<RichTextTags>>(emptySet())
-
-    internal var linkToolbarButton: Element? = null
 
     public actual var suggestionHandler: SuggestionHandler? = null
 
@@ -158,125 +150,57 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             override val native = this@MarkdownRichTextEditor.nativeEditText
         })
 
+        val selectedTags = currentSelectedRichTextTags
         themed(ThemeDerivation { it.withBack }).scrollingHorizontally.row {
-            button {
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags.invoke()
-                            .contains(RichTextTags.HEADER1)
-                    ) SelectedSemantic else null
+            // Local rather than a member extension: inside these lambdas the DSL marker blocks
+            // the outer MarkdownRichTextEditor instance, so a member would need an explicit
+            // receiver at every call. The action takes the editor as its receiver instead.
+            fun formatToolbarButton(
+                icon: Icon,
+                description: String,
+                tag: RichTextTags? = null,
+                action: MarkdownRichTextEditor.() -> Unit,
+            ): Element = button {
+                if (tag != null) {
+                    applyDynamicTheme {
+                        if (selectedTags().contains(tag)) SelectedSemantic else null
+                    }
                 }
-                icon(Icon.header1, "Header 1")
-                onClick { this@MarkdownRichTextEditor.toggleSpan(RelativeSizeSpan(2.0f), RichTextTags.HEADER1) }
+                icon(icon, description)
+                onClick { action(this@MarkdownRichTextEditor) }
             }
-            button {
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags.invoke()
-                            .contains(RichTextTags.HEADER2)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.header2, "Header 2")
-                onClick { this@MarkdownRichTextEditor.toggleSpan(RelativeSizeSpan(1.5f), RichTextTags.HEADER2) }
+            formatToolbarButton(Icon.header1, "Header 1", RichTextTags.HEADER1) {
+                toggleSpan(RelativeSizeSpan(HEADING1_FACTOR), RichTextTags.HEADER1)
             }
-            button {
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags.invoke()
-                            .contains(RichTextTags.HEADER3)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.header3, "Header 3")
-                onClick { this@MarkdownRichTextEditor.toggleSpan(RelativeSizeSpan(1.17f), RichTextTags.HEADER3) }
+            formatToolbarButton(Icon.header2, "Header 2", RichTextTags.HEADER2) {
+                toggleSpan(RelativeSizeSpan(HEADING2_FACTOR), RichTextTags.HEADER2)
             }
-            button {
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags.invoke()
-                            .contains(RichTextTags.BOLD)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.bold, "Bold")
-                onClick { this@MarkdownRichTextEditor.toggleStyleSpan(Typeface.BOLD, RichTextTags.BOLD) }
+            formatToolbarButton(Icon.header3, "Header 3", RichTextTags.HEADER3) {
+                toggleSpan(RelativeSizeSpan(HEADING3_FACTOR), RichTextTags.HEADER3)
             }
-            button {
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags.invoke()
-                            .contains(RichTextTags.ITALIC)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.italic, "Italic")
-                onClick { this@MarkdownRichTextEditor.toggleStyleSpan(Typeface.ITALIC, RichTextTags.ITALIC) }
+            formatToolbarButton(Icon.bold, "Bold", RichTextTags.BOLD) {
+                toggleStyleSpan(Typeface.BOLD, RichTextTags.BOLD)
             }
-            button {
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags.invoke()
-                            .contains(RichTextTags.STRIKETHROUGH)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.strikeThrough, "Strikethrough")
-                onClick { this@MarkdownRichTextEditor.toggleSpan(StrikethroughSpan(), RichTextTags.STRIKETHROUGH) }
+            formatToolbarButton(Icon.italic, "Italic", RichTextTags.ITALIC) {
+                toggleStyleSpan(Typeface.ITALIC, RichTextTags.ITALIC)
             }
-            button {
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags.invoke()
-                            .contains(RichTextTags.QOUTE)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.qoute, "Quote")
-                onClick { this@MarkdownRichTextEditor.insertLinePrefix("> ") }
+            formatToolbarButton(Icon.strikeThrough, "Strikethrough", RichTextTags.STRIKETHROUGH) {
+                toggleSpan(StrikethroughSpan(), RichTextTags.STRIKETHROUGH)
             }
-            button {
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags.invoke()
-                            .contains(RichTextTags.UNORDERED_LIST)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.unorderedList, "Unordered List")
-                onClick { this@MarkdownRichTextEditor.insertList(ordered = false) }
+            formatToolbarButton(Icon.quote, "Quote", RichTextTags.QUOTE) { insertLinePrefix("> ") }
+            formatToolbarButton(Icon.unorderedList, "Unordered List", RichTextTags.UNORDERED_LIST) {
+                insertList(ordered = false)
             }
-            button {
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags.invoke()
-                            .contains(RichTextTags.ORDERED_LIST)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.orderList, "Ordered List")
-                onClick { this@MarkdownRichTextEditor.insertList(ordered = true) }
+            formatToolbarButton(Icon.orderedList, "Ordered List", RichTextTags.ORDERED_LIST) {
+                insertList(ordered = true)
             }
-            button {
-                applyDynamicTheme { null }
-                icon(Icon.chevronRight, "Indent")
-                onClick { this@MarkdownRichTextEditor.modifyIndent(true) }
+            formatToolbarButton(Icon.chevronRight, "Indent") { modifyIndent(true) }
+            formatToolbarButton(Icon.chevronLeft, "Outdent") { modifyIndent(false) }
+            formatToolbarButton(Icon.code, "Code", RichTextTags.CODE) {
+                toggleSpan(TypefaceSpan("monospace"), RichTextTags.CODE)
             }
-            button {
-                applyDynamicTheme { null }
-                icon(Icon.chevronLeft, "Outdent")
-                onClick { this@MarkdownRichTextEditor.modifyIndent(false) }
-            }
-            button {
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags.invoke()
-                            .contains(RichTextTags.CODE)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.code, "Code")
-                onClick { this@MarkdownRichTextEditor.toggleSpan(TypefaceSpan("monospace"), RichTextTags.CODE) }
-            }
-            this@MarkdownRichTextEditor.linkToolbarButton = (button {
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags.invoke()
-                            .contains(RichTextTags.LINK)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.link, "Insert Link")
-                onClick { this@MarkdownRichTextEditor.insertLink() }
-            } as Element)
-            button {
-                applyDynamicTheme {
-                    if (this@MarkdownRichTextEditor.currentSelectedRichTextTags.invoke()
-                            .contains(RichTextTags.CODE_BLOCK)
-                    ) SelectedSemantic else null
-                }
-                icon(Icon.codeBlock, "Code Block")
-                onClick { this@MarkdownRichTextEditor.toggleCodeBlock() }
-            }
+            formatToolbarButton(Icon.link, "Insert Link", RichTextTags.LINK) { insertLink() }
+            formatToolbarButton(Icon.codeBlock, "Code Block", RichTextTags.CODE_BLOCK) { toggleCodeBlock() }
         }
 
         val toolbarView = native.getChildAt(native.childCount - 1)
@@ -348,7 +272,6 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 updateSelectedTags()
             }
             override fun afterTextChanged(s: Editable?) {
-                // ... (Keep the rest of your existing text watcher logic exactly as is)
                 if (this@MarkdownRichTextEditor.recursive || s == null) return
                 val pos = newlineInsertedPos
                 if (pos != -1) {
@@ -359,7 +282,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                     } else 0
 
                     val lineText = s.substring(currentLineStart, pos)
-                    val indentMatch = Regex("^(\\s*)").find(lineText)
+                    val indentMatch = LeadingWhitespace.find(lineText)
                     val indent = indentMatch?.groupValues?.get(1) ?: ""
                     val trimmedLine = lineText.trimStart()
 
@@ -367,30 +290,42 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                         // Unordered list
                         if (trimmedLine == "* ") {
                             this@MarkdownRichTextEditor.recursive = true
-                            s.delete(currentLineStart, pos + 1)
-                            this@MarkdownRichTextEditor.recursive = false
+                            try {
+                                s.delete(currentLineStart, pos + 1)
+                            } finally {
+                                this@MarkdownRichTextEditor.recursive = false
+                            }
                         } else {
                             this@MarkdownRichTextEditor.recursive = true
-                            s.insert(pos + 1, indent + "* ")
-                            this@MarkdownRichTextEditor.recursive = false
-                            nativeEditText.setSelection(pos + 1 + indent.length + 2)
+                            try {
+                                s.insert(pos + 1, indent + "* ")
+                                nativeEditText.setSelection(pos + 1 + indent.length + 2)
+                            } finally {
+                                this@MarkdownRichTextEditor.recursive = false
+                            }
                         }
-                    } else if (trimmedLine.matches(Regex("^\\d+\\.\\s+.*"))) {
+                    } else if (trimmedLine.matches(OrderedListContinue)) {
                         // Ordered list
-                        val match = Regex("^(\\d+)\\.\\s+").find(trimmedLine)
+                        val match = OrderedListPrefix.find(trimmedLine)
                         if (match != null) {
                             val num = match.groupValues[1].toInt()
                             val prefixLen = match.groupValues[0].length
                             if (trimmedLine.length <= prefixLen) {
                                 this@MarkdownRichTextEditor.recursive = true
-                                s.delete(currentLineStart, pos + 1)
-                                this@MarkdownRichTextEditor.recursive = false
+                                try {
+                                    s.delete(currentLineStart, pos + 1)
+                                } finally {
+                                    this@MarkdownRichTextEditor.recursive = false
+                                }
                             } else {
                                 this@MarkdownRichTextEditor.recursive = true
-                                val nextPrefix = "${num + 1}. "
-                                s.insert(pos + 1, indent + nextPrefix)
-                                this@MarkdownRichTextEditor.recursive = false
-                                nativeEditText.setSelection(pos + 1 + indent.length + nextPrefix.length)
+                                try {
+                                    val nextPrefix = "${num + 1}. "
+                                    s.insert(pos + 1, indent + nextPrefix)
+                                    nativeEditText.setSelection(pos + 1 + indent.length + nextPrefix.length)
+                                } finally {
+                                    this@MarkdownRichTextEditor.recursive = false
+                                }
                             }
                         }
                     } else {
@@ -441,8 +376,11 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                     val cursor = nativeEditText.selectionStart
 
                     this@MarkdownRichTextEditor.recursive = true
-                    nativeEditText.setText(parseMarkdownToSpannable(value))
-                    this@MarkdownRichTextEditor.recursive = false
+                    try {
+                        nativeEditText.setText(parseMarkdownToSpannable(value))
+                    } finally {
+                        this@MarkdownRichTextEditor.recursive = false
+                    }
 
                     if (isFocused && cursor >= 0 && cursor <= nativeEditText.text.length) {
                         nativeEditText.setSelection(cursor)
@@ -840,7 +778,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             val lastNewline = spannable.lastIndexOf('\n', start - 1)
             if (lastNewline == -1) 0 else lastNewline + 1
         } else 0
-        if (spannable.lineStartsWith(lineStart, "> ")) tags.add(RichTextTags.QOUTE)
+        if (spannable.lineStartsWith(lineStart, "> ")) tags.add(RichTextTags.QUOTE)
         if (spannable.lineStartsWith(lineStart, "* ")) tags.add(RichTextTags.UNORDERED_LIST)
         else if (spannable.startsOrderedListAt(lineStart)) tags.add(RichTextTags.ORDERED_LIST)
 
