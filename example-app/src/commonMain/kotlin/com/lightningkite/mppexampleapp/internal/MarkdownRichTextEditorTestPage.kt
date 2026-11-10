@@ -331,6 +331,7 @@ object MarkdownRichTextEditorTestPage : Page {
                 text("Buttons: select text, press to apply, press again to toggle off. With only a cursor, formatting applies to what you type next.")
                 text("Enter: a plain line resets bold/italic/code. A code line continues the block. An empty code line exits it. List numbering continues.")
                 text("Tag lights: Code and Code Block never light together. Quote and list buttons light from the line's text. No stale light after Enter.")
+                text("Lists: unordered items show a bullet point in the editor - typed, loaded and Enter-continued alike - while the raw markdown keeps the asterisk.")
                 text("Visuals: code shows monospace plus a tint, including fences loaded from a fixture.")
                 text("Roundtrip: the badge reads PASS right after a load. Roundtrip DIFF without touching the editor means a serializer bug - note which fixture.")
                 text("Multiple tags: apply two buttons to the same selection (bold, then strike). The Multi-tag fixture holds the combinations that must serialize and reload intact.")
