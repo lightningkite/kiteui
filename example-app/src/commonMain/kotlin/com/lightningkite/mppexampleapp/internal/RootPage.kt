@@ -92,6 +92,7 @@ object RootPage : Page {
                 linkPage { RichTextButtonPage }
                 linkPage { SampleLogInPage }
                 linkPage { MarkdownRichTextEditorDemoPage }
+                linkPage { MarkdownRichTextEditorTestPage }
 
                 sectionLabel("Scrolling & Visibility")
                 linkPage { SpecialScrollTest }
