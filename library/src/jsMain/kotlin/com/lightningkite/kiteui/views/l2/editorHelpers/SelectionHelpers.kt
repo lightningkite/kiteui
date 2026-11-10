@@ -144,7 +144,7 @@ internal fun MarkdownRichTextEditor.positionAtEnd(node: Node) {
 
         applyRangeToSelection(range)
     } catch (e: Throwable) {
-        println("DEBUG Error positioning at end: ${e.message}")
+        console.log("Error positioning at end: ${e.message}")
     }
 }
 

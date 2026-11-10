@@ -15,6 +15,10 @@ import platform.Foundation.*
 import platform.UIKit.*
 import platform.darwin.NSObject
 
+private val OrderedListContinue = Regex("^\\d+\\.\\s+.*")
+private val OrderedListPrefix = Regex("^(\\d+)\\.\\s+")
+private val FlattenWhitespace = Regex("\\s+")
+
 @OptIn(com.lightningkite.kiteui.UnsafeModifier::class)
 public actual class MarkdownRichTextEditor actual constructor(context: ElementContext) :
     NativeContainerElementWithAction(context) {
@@ -27,9 +31,25 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
     override fun nativeApplyTheme(theme: ThemeAndBack) {
         nativeTextView.textColor = theme.theme.foreground.closestColor().toUiColor()
-        // iOS UITextView doesn't have a built-in hint property like EditText,
-        // typically this requires a background label or custom drawing,
-        // but styling the text itself uses the theme here.
+        placeholderLabel.textColor = theme.theme.foreground.applyAlpha(0.5f).closestColor().toUiColor()
+    }
+
+    /** Repositions the placeholder over the empty text view. Programmatic text changes do not
+     *  reach [UITextViewDelegate.textViewDidChange], so every direct mutation calls this too. */
+    private fun refreshPlaceholder() {
+        val show = hint.isNotEmpty() && nativeTextView.attributedText.length == 0uL
+        placeholderLabel.hidden = !show
+        if (!show) return
+        placeholderLabel.text = hint
+        placeholderLabel.sizeToFit()
+        val inset = nativeTextView.textContainerInset.useContents { this }
+        val size = placeholderLabel.frame.size
+        placeholderLabel.frame = CGRectMake(
+            inset.left + nativeTextView.textContainer.lineFragmentPadding,
+            inset.top,
+            size.width,
+            size.height
+        )
     }
 
     private var recursive = false
@@ -39,8 +59,15 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
     public actual var suggestionHandler: SuggestionHandler? = null
 
+    // Shown while the text view is empty; UITextView has no native hint property.
+    private val placeholderLabel = UILabel().apply {
+        numberOfLines = 1
+        hidden = true
+    }
+
     // Native iOS UITextView
     internal val nativeTextView = UITextView().apply {
+        addSubview(placeholderLabel)
         font = UIFont.systemFontOfSize(UIFont.systemFontSize)
         allowsEditingTextAttributes = true
         backgroundColor = UIColor.clearColor
@@ -123,24 +150,35 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         } else 0u
 
         if (increase) {
-            val newText = nsText.stringByReplacingCharactersInRange(NSMakeRange(lineStart, 0u), withString = "    ")
-            nativeTextView.text = newText
+            val mAttr = NSMutableAttributedString.create(attributedString = nativeTextView.attributedText)
+            mAttr.replaceCharactersInRange(NSMakeRange(lineStart, 0u), withString = "    ")
+            nativeTextView.attributedText = mAttr
             nativeTextView.selectedRange = NSMakeRange(selectedRange.location + 4u, selectedRange.length)
         } else {
             val linePrefix = nsText.substringWithRange(NSMakeRange(lineStart, minOf(4u, nsText.length - lineStart)))
             if (linePrefix.startsWith("    ")) {
-                val newText = nsText.stringByReplacingCharactersInRange(NSMakeRange(lineStart, 4u), withString = "")
-                nativeTextView.text = newText
-                nativeTextView.selectedRange = NSMakeRange(maxOf(0u, selectedRange.location - 4u), selectedRange.length)
+                val mAttr = NSMutableAttributedString.create(attributedString = nativeTextView.attributedText)
+                mAttr.replaceCharactersInRange(NSMakeRange(lineStart, 4u), withString = "")
+                nativeTextView.attributedText = mAttr
+                // Clamp the cursor instead of subtracting unsigned: below 4 the subtraction
+                // would wrap, and inside the removed indent it must land on the line start.
+                val newLocation = when {
+                    selectedRange.location >= lineStart + 4u -> selectedRange.location - 4u
+                    selectedRange.location > lineStart -> lineStart
+                    else -> selectedRange.location
+                }
+                nativeTextView.selectedRange = NSMakeRange(newLocation, selectedRange.length)
             }
         }
         (content as? ContentValue)?.update()
+        refreshPlaceholder()
     }
 
     private val delegate = object : NSObject(), UITextViewDelegateProtocol {
         override fun textViewDidChange(textView: UITextView) {
             if (recursive) return
             updateSelectedTags()
+            refreshPlaceholder()
             (content as? ContentValue)?.update()
         }
 
@@ -174,36 +212,43 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
                 if (trimmed.startsWith("* ")) {
                     recursive = true
+                    // Mutate the attributed string, not `text =`: assigning plain text would
+                    // strip every attribute in the document.
+                    val mAttr = NSMutableAttributedString.create(attributedString = textView.attributedText)
                     if (trimmed == "* ") {
-                        textView.text = nsText.stringByReplacingCharactersInRange(
-                            NSMakeRange(lineStart, location - lineStart),
-                            withString = ""
-                        )
+                        mAttr.replaceCharactersInRange(NSMakeRange(lineStart, location - lineStart), withString = "")
+                        textView.attributedText = mAttr
+                        textView.selectedRange = NSMakeRange(lineStart, 0u)
                     } else {
                         val insert = "\n$indent* "
-                        textView.text =
-                            nsText.stringByReplacingCharactersInRange(shouldChangeTextInRange, withString = insert)
+                        mAttr.replaceCharactersInRange(shouldChangeTextInRange, withString = insert)
+                        textView.attributedText = mAttr
                         textView.selectedRange = NSMakeRange(location + insert.length.toULong(), 0u)
                     }
                     recursive = false
+                    // Programmatic text changes do not reach textViewDidChange; notify here.
+                    (content as? ContentValue)?.update()
+                    refreshPlaceholder()
                     return false
-                } else if (trimmed.matches(Regex("^\\d+\\.\\s+.*"))) {
-                    val match = Regex("^(\\d+)\\.\\s+").find(trimmed)
+                } else if (trimmed.matches(OrderedListContinue)) {
+                    val match = OrderedListPrefix.find(trimmed)
                     if (match != null) {
                         recursive = true
                         val num = match.groupValues[1].toInt()
+                        val mAttr = NSMutableAttributedString.create(attributedString = textView.attributedText)
                         if (trimmed.length <= match.value.length) {
-                            textView.text = nsText.stringByReplacingCharactersInRange(
-                                NSMakeRange(lineStart, location - lineStart),
-                                withString = ""
-                            )
+                            mAttr.replaceCharactersInRange(NSMakeRange(lineStart, location - lineStart), withString = "")
+                            textView.attributedText = mAttr
+                            textView.selectedRange = NSMakeRange(lineStart, 0u)
                         } else {
                             val insert = "\n$indent${num + 1}. "
-                            textView.text =
-                                nsText.stringByReplacingCharactersInRange(shouldChangeTextInRange, withString = insert)
+                            mAttr.replaceCharactersInRange(shouldChangeTextInRange, withString = insert)
+                            textView.attributedText = mAttr
                             textView.selectedRange = NSMakeRange(location + insert.length.toULong(), 0u)
                         }
                         recursive = false
+                        (content as? ContentValue)?.update()
+                        refreshPlaceholder()
                         return false
                     }
                 }
@@ -348,7 +393,10 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
     }
 
     public actual var hint: String = ""
-    // Note: iOS UITextView doesn't support hint natively. Handled via placeholder labels in custom implementations.
+        set(value) {
+            field = value
+            refreshPlaceholder()
+        }
 
     public actual val content: MutableReactiveValue<String> = ContentValue()
 
@@ -365,10 +413,18 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                     nativeTextView.attributedText = parseMarkdownToAttributedString(value)
                     recursive = false
 
+                    // The new text can be shorter than the old selection; clamp or UITextView
+                    // gets an out-of-bounds range.
                     if (isFocused) {
-                        nativeTextView.selectedRange = selectedRange
+                        val length = nativeTextView.attributedText.length
+                        if (selectedRange.location <= length) {
+                            val end = minOf(selectedRange.location + selectedRange.length, length)
+                            nativeTextView.selectedRange =
+                                NSMakeRange(selectedRange.location, end - selectedRange.location)
+                        }
                     }
                     updateSelectedTags()
+                    refreshPlaceholder()
                 }
             }
     }
@@ -719,6 +775,10 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
     }
 
     private fun renderNodeToAttributedString(node: MarkdownNode, builder: NSMutableAttributedString) {
+        fun append(s: String) {
+            builder.appendAttributedString(NSAttributedString.create(string = s))
+        }
+
         when (node) {
             is MarkdownNode.Document -> node.children.forEach { renderNodeToAttributedString(it, builder) }
             is MarkdownNode.Paragraph -> {
@@ -808,6 +868,83 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             is MarkdownNode.ListItem -> {
                 node.children.forEach { renderNodeToAttributedString(it, builder) }
                 builder.appendAttributedString(NSAttributedString.create(string = "\n"))
+            }
+
+            is MarkdownNode.TaskListItem -> {
+                append(if (node.checked) "☑ " else "☐ ")
+                node.children.forEach { renderNodeToAttributedString(it, builder) }
+                append("\n")
+            }
+
+            // The editor's model is markdown syntax as literal text (lists already work this way),
+            // so blocks are serialized back to their source form and re-parse cleanly.
+            is MarkdownNode.Blockquote -> {
+                val start = builder.length
+                node.children.forEach { renderNodeToAttributedString(it, builder) }
+                // Insert "> " per line rather than replacing the block text, which would
+                // destroy the child attributes.
+                val full = builder.string as NSString
+                val lineStarts = ArrayList<ULong>()
+                var p = start
+                while (p < builder.length) {
+                    val r = full.rangeOfString("\n", options = 0u, range = NSMakeRange(p, builder.length - p))
+                    val lineEnd = if (r.location == NSNotFound.toULong()) builder.length else r.location
+                    if (lineEnd > p) lineStarts.add(p)
+                    if (lineEnd >= builder.length) break
+                    p = lineEnd + 1u
+                }
+                lineStarts.asReversed().forEach {
+                    builder.insertAttributedString(NSAttributedString.create(string = "> "), atIndex = it)
+                }
+            }
+
+            is MarkdownNode.HorizontalRule -> append("---\n\n")
+
+            is MarkdownNode.Table -> {
+                fun appendRow(cells: List<List<MarkdownNode.InlineNode>>) {
+                    cells.forEachIndexed { index, cell ->
+                        if (index > 0) append(" | ")
+                        cell.forEach { renderNodeToAttributedString(it, builder) }
+                    }
+                    append("\n")
+                }
+                appendRow(node.headers)
+                if (node.alignments.isNotEmpty()) {
+                    node.alignments.forEachIndexed { index, align ->
+                        if (index > 0) append(" | ")
+                        append(
+                            when (align) {
+                                Align.Center -> ":---:"
+                                Align.End -> "---:"
+                                else -> "---"
+                            }
+                        )
+                    }
+                    append("\n")
+                } else {
+                    append("---\n")
+                }
+                append("\n")
+            }
+
+            is MarkdownNode.Image -> append("![${node.alt}](${node.url})")
+
+            is MarkdownNode.LineBreak -> append("\n")
+
+            is MarkdownNode.CustomBlock -> {
+                val attrs = node.attributes.entries.joinToString(" ") { "${it.key}=\"${it.value}\"" }
+                append("::: ${node.type}${if (attrs.isNotEmpty()) " $attrs" else ""}\n")
+                node.children.forEach { renderNodeToAttributedString(it, builder) }
+                append(":::\n\n")
+            }
+
+            is MarkdownNode.BlockLink -> {
+                // Flat editor text: flatten the block content into one bracketed link line so
+                // neither the content nor the url is lost. Formatting inside is not preserved.
+                val temp = NSMutableAttributedString.create(string = "")
+                node.children.forEach { renderNodeToAttributedString(it, temp) }
+                val flat = (temp.string as NSString).toString().replace(FlattenWhitespace, " ").trim()
+                append("[$flat](${node.url})\n\n")
             }
 
             else -> {}

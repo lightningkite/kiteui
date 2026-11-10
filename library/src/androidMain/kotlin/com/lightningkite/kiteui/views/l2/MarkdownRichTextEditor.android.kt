@@ -24,6 +24,7 @@ import android.widget.EditText
 import androidx.core.graphics.TypefaceCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.lightningkite.kiteui.models.Align
 import com.lightningkite.kiteui.views.direct.SlightlyModifiedLinearLayout
 import com.lightningkite.kiteui.views.direct.SimplifiedLinearLayout
 import com.lightningkite.kiteui.models.DialogSemantic
@@ -41,10 +42,13 @@ import com.lightningkite.kiteui.models.ThemeAndBack
 import com.lightningkite.kiteui.models.ThemeDerivation
 import com.lightningkite.kiteui.models.applyAlpha
 import com.lightningkite.reactive.context.reactive
+import com.lightningkite.reactive.context.onRemove
 import com.lightningkite.reactive.core.BaseListenable
 import com.lightningkite.reactive.core.MutableReactiveValue
 import com.lightningkite.reactive.core.Signal
 import kotlinx.coroutines.launch
+
+private val FlattenWhitespace = Regex("\\s+")
 
 @OptIn(com.lightningkite.kiteui.UnsafeModifier::class)
 public actual class MarkdownRichTextEditor actual constructor(context: ElementContext) :
@@ -280,12 +284,16 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             }
         }
 
-        // 4. Attach the listeners to fire when the keyboard opens or the user scrolls
-        decorView.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
-            override fun onGlobalLayout() = updateToolbarPosition()
-        })
-        decorView.viewTreeObserver.addOnScrollChangedListener {
-            updateToolbarPosition()
+        // 4. Attach the listeners to fire when the keyboard opens or the user scrolls.
+        //    They live on the decor view, which outlives the editor, so they have to be dropped
+        //    with the element or every editor instance ever created stays reachable.
+        val globalLayoutListener = ViewTreeObserver.OnGlobalLayoutListener { updateToolbarPosition() }
+        decorView.viewTreeObserver.addOnGlobalLayoutListener(globalLayoutListener)
+        val scrollChangedListener = ViewTreeObserver.OnScrollChangedListener { updateToolbarPosition() }
+        decorView.viewTreeObserver.addOnScrollChangedListener(scrollChangedListener)
+        onRemove {
+            decorView.viewTreeObserver.removeOnGlobalLayoutListener(globalLayoutListener)
+            decorView.viewTreeObserver.removeOnScrollChangedListener(scrollChangedListener)
         }
 
 
@@ -966,6 +974,73 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 val startPos = builder.length
                 node.children.forEach { renderNodeToSpannable(it, builder) }
                 builder.setSpan(URLSpan(node.url), startPos, builder.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+
+            // The editor's model is markdown syntax as literal text (lists already work this way),
+            // so blocks are serialized back to their source form and re-parse cleanly.
+            is MarkdownNode.Blockquote -> {
+                val start = builder.length
+                node.children.forEach { renderNodeToSpannable(it, builder) }
+                // Insert "> " per line rather than replacing the block text, which would
+                // destroy the child spans.
+                val lineStarts = ArrayList<Int>()
+                var p = start
+                while (p < builder.length) {
+                    val lineEnd = (p until builder.length).firstOrNull { builder[it] == '\n' } ?: builder.length
+                    if (lineEnd > p) lineStarts.add(p)
+                    if (lineEnd >= builder.length) break
+                    p = lineEnd + 1
+                }
+                lineStarts.asReversed().forEach { builder.insert(it, "> ") }
+            }
+
+            is MarkdownNode.HorizontalRule -> builder.append("---\n\n")
+
+            is MarkdownNode.Table -> {
+                fun appendRow(cells: List<List<MarkdownNode.InlineNode>>) {
+                    cells.forEachIndexed { index, cell ->
+                        if (index > 0) builder.append(" | ")
+                        cell.forEach { renderNodeToSpannable(it, builder) }
+                    }
+                    builder.append("\n")
+                }
+                appendRow(node.headers)
+                if (node.alignments.isNotEmpty()) {
+                    node.alignments.forEachIndexed { index, align ->
+                        if (index > 0) builder.append(" | ")
+                        builder.append(
+                            when (align) {
+                                Align.Center -> ":---:"
+                                Align.End -> "---:"
+                                else -> "---"
+                            }
+                        )
+                    }
+                    builder.append("\n")
+                } else {
+                    builder.append("---\n")
+                }
+                builder.append("\n")
+            }
+
+            is MarkdownNode.Image -> builder.append("![${node.alt}](${node.url})")
+
+            is MarkdownNode.LineBreak -> builder.append("\n")
+
+            is MarkdownNode.CustomBlock -> {
+                val attrs = node.attributes.entries.joinToString(" ") { "${it.key}=\"${it.value}\"" }
+                builder.append("::: ${node.type}${if (attrs.isNotEmpty()) " $attrs" else ""}\n")
+                node.children.forEach { renderNodeToSpannable(it, builder) }
+                builder.append(":::\n\n")
+            }
+
+            is MarkdownNode.BlockLink -> {
+                // Flat editor text: flatten the block content into one bracketed link line so
+                // neither the content nor the url is lost. Formatting inside is not preserved.
+                val temp = SpannableStringBuilder()
+                node.children.forEach { renderNodeToSpannable(it, temp) }
+                val flat = temp.toString().replace(FlattenWhitespace, " ").trim()
+                builder.append("[$flat](${node.url})\n\n")
             }
 
             else -> {}

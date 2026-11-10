@@ -8,6 +8,7 @@ import com.lightningkite.kiteui.models.SelectedSemantic
 import com.lightningkite.kiteui.reactive.Action
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
+import com.lightningkite.reactive.context.onRemove
 import com.lightningkite.reactive.core.BaseListenable
 import com.lightningkite.reactive.core.MutableReactiveValue
 import com.lightningkite.reactive.core.Signal
@@ -544,22 +545,32 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 }
             }
 
-            document.addEventListener("selectionchange", { _ ->
+            // Held in a val and installed through asDynamic so removal passes the same function
+            // reference; the document outlives the editor, so without this every instance leaks
+            // and keeps running after teardown.
+            val selectionChangeListener: (Event) -> Unit = { _ ->
                 val selection = window.asDynamic().getSelection()
                 if (selection != null && selection.rangeCount > 0) {
                     val range = selection.getRangeAt(0)
                     val startContainer = range.startContainer
                     val endContainer = range.endContainer
+                    // A bare cast would throw on every later selection change once the editor
+                    // is gone.
+                    val editorElement = textArea.element as? HTMLElement
 
-                    if (isNodeInsideEditor(startContainer, textArea.element as HTMLElement) ||
-                        isNodeInsideEditor(endContainer, textArea.element as HTMLElement)
+                    if (editorElement != null &&
+                        (isNodeInsideEditor(startContainer, editorElement) ||
+                                isNodeInsideEditor(endContainer, editorElement))
                     ) {
                         launch {
                             updateSelectedRichTextTag()
                         }
                     }
                 }
-            })
+            }
+            val documentTarget = document.asDynamic()
+            documentTarget.addEventListener("selectionchange", selectionChangeListener)
+            onRemove { documentTarget.removeEventListener("selectionchange", selectionChangeListener) }
         }
 
         override var value: String
@@ -568,12 +579,10 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 // Strip out all zero-width spaces before Markdown conversion
                 val cleanedHtml = rawHtml.replace("\u200B", "")
 
-                var md = htmlToMarkdownProcessor.turndown(cleanedHtml)
+                val md = htmlToMarkdownProcessor.turndown(cleanedHtml)
                 return md
             }
             set(value) {
-                println("DEBUG set value ${value}")
-
                 fun String.normalizeForComparison(): String {
                     return this.replace("\u200B", "")
                         .replace(Regex("""^[-*+]\s+""", RegexOption.MULTILINE), "* ")
@@ -595,12 +604,12 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 val f = GFMFlavourDescriptor()
                 val html = MarkdownParser(f).buildMarkdownTreeFromString(value).let {
                     HtmlGenerator(value, it, f, false).generateHtml()
-                }.also { println("Actual content: $it") }
+                }
 
-                var cleanHtml = html
+                val cleanHtml = html
                     .removePrefix("<body>")
                     .removeSuffix("</body>")
-                    .trim().also { println("Actual cleaned content: $it") }
+                    .trim()
 
                 textArea.element?.let { element ->
                     val parser = DOMParser()
