@@ -329,9 +329,9 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                     val indent = indentMatch?.groupValues?.get(1) ?: ""
                     val trimmedLine = lineText.trimStart()
 
-                    if (trimmedLine.startsWith("* ")) {
+                    if (trimmedLine.startsWith("* ") || trimmedLine.startsWith("• ")) {
                         // Unordered list
-                        if (trimmedLine == "* ") {
+                        if (trimmedLine == "* " || trimmedLine == "• ") {
                             this@MarkdownRichTextEditor.recursive = true
                             try {
                                 s.delete(currentLineStart, pos + 1)
@@ -341,7 +341,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                         } else {
                             this@MarkdownRichTextEditor.recursive = true
                             try {
-                                s.insert(pos + 1, indent + "* ")
+                                s.insert(pos + 1, indent + "• ")
                                 nativeEditText.setSelection(pos + 1 + indent.length + 2)
                             } finally {
                                 this@MarkdownRichTextEditor.recursive = false
@@ -431,6 +431,22 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                                 s.setSpan(TypefaceSpan("monospace"), pos + 1, pos + 1, Spannable.SPAN_INCLUSIVE_INCLUSIVE)
                             }
                         }
+                    }
+                }
+                // A typed "* " marker is displayed as a bullet, matching what loading markdown
+                // produces; serialization writes it back as the canonical asterisk. The
+                // replacement is the same length, so the cursor does not move, and lines inside
+                // a code block are content, not markers, and are left alone.
+                val cursor = nativeEditText.selectionStart
+                if (cursor > 0) {
+                    val typedLineStart = s.lastIndexOf('\n', cursor - 1).let { if (it == -1) 0 else it + 1 }
+                    val typedLineEnd = s.indexOf('\n', cursor).let { if (it == -1) s.length else it }
+                    var marker = typedLineStart
+                    while (marker < s.length && (s[marker] == ' ' || s[marker] == '\t')) marker++
+                    if (marker + 1 < s.length && s[marker] == '*' && s[marker + 1] == ' ' &&
+                        !s.isCodeLine(typedLineStart, typedLineEnd)
+                    ) {
+                        s.replace(marker, marker + 1, "•")
                     }
                 }
                 // The span reset above runs after onTextChanged already refreshed the tags, so
@@ -767,7 +783,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
     }
 
     private fun insertList(ordered: Boolean) =
-        insertLinePrefix(if (ordered) "1. " else "* ")
+        insertLinePrefix(if (ordered) "1. " else "• ")
 
     /** Inserts [prefix] at the start of the cursor's line, keeping the selection on the same text. */
     private fun insertLinePrefix(prefix: String) {
@@ -878,8 +894,9 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             markerStart++
         }
         if (spannable.lineStartsWith(markerStart, "> ")) tags.add(RichTextTags.QUOTE)
-        if (spannable.lineStartsWith(markerStart, "* ")) tags.add(RichTextTags.UNORDERED_LIST)
-        else if (spannable.startsOrderedListAt(markerStart)) tags.add(RichTextTags.ORDERED_LIST)
+        if (spannable.lineStartsWith(markerStart, "* ") || spannable.lineStartsWith(markerStart, "• ")) {
+            tags.add(RichTextTags.UNORDERED_LIST)
+        } else if (spannable.startsOrderedListAt(markerStart)) tags.add(RichTextTags.ORDERED_LIST)
 
         // A fully-monospace line is a fenced code block; inline `code` is monospace that does
         // not fill its line. The two are mutually exclusive so one press never lights both.
@@ -912,6 +929,14 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 it.family == "monospace" && getSpanStart(it) == start && getSpanEnd(it) == start
             }
         }
+
+    /** True when [i] holds the first non-whitespace character of its line - an indented
+     *  marker still counts, which is how a displayed bullet is recognized as a marker. */
+    private fun Editable.isBulletMarkerAt(i: Int): Boolean {
+        var p = i - 1
+        while (p >= 0 && (this[p] == ' ' || this[p] == '\t')) p--
+        return p < 0 || this[p] == '\n'
+    }
 
     /** Rebuilds the background tint from the monospace spans so code is visually distinct
      *  beyond the font alone; call after every change that adds or removes code styling. */
@@ -1049,7 +1074,10 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 }
             }
 
-            result.append(char)
+            // Unordered markers are displayed as bullets in the editor; the serialized form
+            // stays the canonical markdown asterisk (but only outside a fence, where a bullet
+            // is content, not a marker).
+            result.append(if (char == '•' && !inCodeFence && spannable.isBulletMarkerAt(i)) '*' else char)
             i++
         }
 
@@ -1156,7 +1184,8 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             is MarkdownNode.UnorderedList -> {
                 node.items.forEach { item ->
                     builder.append("  ".repeat(depth))
-                    builder.append("* ")
+                    // Displayed as a bullet; the serializer writes it back as the asterisk.
+                    builder.append("• ")
                     renderNodeToSpannable(item, builder, depth)
                 }
             }
