@@ -931,10 +931,11 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         }
 
     /** True when [i] holds the first non-whitespace character of its line - an indented
-     *  marker still counts, which is how a displayed bullet is recognized as a marker. */
+     *  or quote-prefixed marker still counts, which is how a displayed bullet is recognized
+     *  as a marker (a bullet after any other text is just text). */
     private fun Editable.isBulletMarkerAt(i: Int): Boolean {
         var p = i - 1
-        while (p >= 0 && (this[p] == ' ' || this[p] == '\t')) p--
+        while (p >= 0 && (this[p] == ' ' || this[p] == '\t' || this[p] == '>')) p--
         return p < 0 || this[p] == '\n'
     }
 
@@ -1022,6 +1023,23 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 } else if (!lineIsCode && !lineIsBlank && inCodeFence) {
                     result.append("```\n")
                     inCodeFence = false
+                } else if (lineIsBlank && inCodeFence) {
+                    // A blank line belongs to the block only when code follows it; before
+                    // other content it ends the block, so the blank lands outside the fence.
+                    var peek = lineEnd + 1
+                    var endsBlock = true
+                    while (peek < length) {
+                        val peekEnd = (peek until length).firstOrNull { spannable[it] == '\n' } ?: length
+                        if (peekEnd > peek) {
+                            endsBlock = !spannable.isCodeLine(peek, peekEnd)
+                            break
+                        }
+                        peek = peekEnd + 1
+                    }
+                    if (endsBlock) {
+                        result.append("```\n")
+                        inCodeFence = false
+                    }
                 }
 
                 val lineSpans = spannable.getSpans(i, i + 1, RelativeSizeSpan::class.java)
@@ -1084,7 +1102,9 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         if (inCodeFence) result.append("```\n")
         currentStyles.reversed().forEach { result.append(it) }
 
-        return result.toString()
+        // Block separation newlines are a rendering artifact; the web serializer emits none
+        // either, so both platforms produce the same trailing form.
+        return result.toString().trimEnd()
     }
 
     private fun parseMarkdownToSpannable(markdown: String): CharSequence {
@@ -1125,7 +1145,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
      *  platforms disagree on the markdown. Items whose last block is a nested list join
      *  without a blank there, so they are exempt. */
     private fun SpannableStringBuilder.appendBlankAfterMultiBlockItem(
-        item: MarkdownNode.ListItem,
+        item: MarkdownNode.ListItemNode,
         hasNextItem: Boolean,
     ) {
         if (!hasNextItem || item.children.size <= 1) return
