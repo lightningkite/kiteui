@@ -42,6 +42,25 @@ private fun canonicalizeListMarkers(markdown: String): String = markdown
         it.groupValues[1] + "* "
     }
 
+/** turndown's whitespace collapse eats the newlines of a soft-wrapped paragraph, so turn
+ *  them into line-break elements first. Only newlines between text are converted - a
+ *  newline next to a tag is the HTML generator's formatting, and newlines inside pre or
+ *  code regions survive turndown as they are (and must stay raw text, not line breaks). */
+private fun softBreaksToBr(html: String): String {
+    val src = html.replace("\r\n", "\n")
+    val preformatted = Regex("(?is)<(?:pre|code)\\b[^>]*>.*?</(?:pre|code)>")
+    val softBreak = Regex("\n(?=[^<>\n])")
+    val out = StringBuilder()
+    var last = 0
+    for (match in preformatted.findAll(src)) {
+        out.append(src.substring(last, match.range.first).replace(softBreak, "<br>"))
+        out.append(match.value)
+        last = match.range.last + 1
+    }
+    out.append(src.substring(last).replace(softBreak, "<br>"))
+    return out.toString()
+}
+
 
 @OptIn(UnsafeModifier::class)
 public actual class MarkdownRichTextEditor actual constructor(context: ElementContext) :
@@ -92,7 +111,14 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
             "codeBlockStyle" to "fenced"
         ).unsafeCast<TurndownOptions>()
     ).also { svc ->
-        svc.keep(arrayOf("u", "sup", "sub", "br"))
+        svc.keep(arrayOf("u", "sup", "sub"))
+        // Line breaks stay plain newlines in markdown: the default rule would emit a
+        // two-space hard break, and keeping br instead returned only its (empty) content,
+        // dropping the break entirely.
+        val brRule: dynamic = js("{}")
+        brRule.filter = "br"
+        brRule.replacement = { _: String, _: dynamic, _: dynamic -> "\n" }
+        svc.addRule("lineBreak", brRule)
         val strikethroughRule: dynamic = js("{}")
         // The GFM flavour renders ~~x~~ as <span class="user-del">, not as del/s, so the
         // filter has to recognize the class too or strikethrough silently drops on roundtrip.
@@ -317,7 +343,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
                         // A. Safely parse clipboard junk WITHOUT executing it (Fixes DOM XSS)
                         val parser = DOMParser()
-                        val tempDoc = parser.parseFromString(htmlData, "text/html")
+                        val tempDoc = parser.parseFromString(softBreaksToBr(htmlData), "text/html")
                         val safeBody = tempDoc.body ?: throw Exception("DOMParser returned null body")
 
                         // B. Convert to Markdown using the sanitized DOM body directly
@@ -481,7 +507,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
                 // Strip out all zero-width spaces before Markdown conversion
                 val cleanedHtml = rawHtml.replace("\u200B", "")
 
-                val md = htmlToMarkdownProcessor.turndown(cleanedHtml)
+                val md = htmlToMarkdownProcessor.turndown(softBreaksToBr(cleanedHtml))
                 return canonicalizeListMarkers(md)
             }
             set(value) {

@@ -46,7 +46,7 @@ public class MarkdownParser(
         if (blockNestingDepth >= MAX_BLOCK_NESTING_DEPTH) {
             // Too deeply nested (e.g. a line of thousands of ">" characters); stop recursing
             // and render the remainder as plain text instead of overflowing the stack.
-            return listOf(MarkdownNode.Paragraph(parseInline(lines.joinToString(" "))))
+            return listOf(MarkdownNode.Paragraph(parseInline(lines.joinToString("\n"))))
         }
         // The decrement must run even if parsing throws, since a caller-supplied
         // CustomBlockHandler can raise, and a leaked increment would permanently lower the
@@ -530,7 +530,9 @@ public class MarkdownParser(
             i++
         }
 
-        val text = paragraphLines.joinToString(" ")
+        // Soft line breaks are part of the source; joining with a newline keeps them
+        // roundtripping (the editor's model is the literal markdown text).
+        val text = paragraphLines.joinToString("\n")
         return MarkdownNode.Paragraph(parseInline(text)) to (i - startIndex)
     }
 
