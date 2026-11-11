@@ -406,6 +406,17 @@ public class MarkdownParser(
                     i++
                 }
                 line.startsWith("  ") -> {
+                    // A marker at or above this item's own marker column is a sibling item,
+                    // not content - only a deeper marker nests. Without this check every
+                    // sibling after the first was swallowed here and re-parsed one level
+                    // deeper than its siblings.
+                    val lineIndent = line.takeWhile { it == ' ' || it == '\t' }.length
+                    val markerIndent = lines[startIndex].takeWhile { it == ' ' || it == '\t' }.length
+                    if (lineIndent <= markerIndent &&
+                        (isUnorderedListStart(trimmed) || isOrderedListStart(trimmed))
+                    ) {
+                        break
+                    }
                     // Indented continuation — strip 2 spaces, preserving any deeper indentation for nested blocks
                     contentLines.add(line.removePrefix("  "))
                     i++
