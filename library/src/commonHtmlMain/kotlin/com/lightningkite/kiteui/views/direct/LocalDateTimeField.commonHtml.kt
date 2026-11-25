@@ -55,10 +55,10 @@ public actual class LocalDateTimeField actual constructor(context: ElementContex
         set(value) {
             field = value
             value?.let {
-                native.attributes.maxString = it.start.toString().take(charCount)
+                native.attributes.minString = it.start.toString().take(charCount)
                 native.attributes.maxString = it.endInclusive.toString().take(charCount)
             } ?: run {
-                native.attributes.maxString = null
+                native.attributes.minString = null
                 native.attributes.maxString = null
             }
         }

@@ -8,6 +8,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class LocalDateFieldElementTest {
 
@@ -69,5 +70,21 @@ class LocalDateFieldElementTest {
     ) {
         setValue("field", "2024-06-01T08:30")
         assertValue("echo", "echo:2024-06-01T08:30")
+    }
+
+    @Test
+    fun dateTimeRangeSetsMinAndMax() {
+        lateinit var field: LocalDateTimeField
+        uiTest(
+            content = {
+                localDateTimeField {
+                    field = this
+                    range = LocalDateTime.parse("2024-06-01T08:30")..LocalDateTime.parse("2024-06-30T17:00")
+                }
+            }
+        ) {
+            assertEquals("2024-06-01T08:30", field.native.attributes.minString)
+            assertEquals("2024-06-30T17:00", field.native.attributes.maxString)
+        }
     }
 }
