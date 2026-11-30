@@ -134,7 +134,8 @@ private data class OngoingAnimation(
 
     fun play() {
         log?.info("Starting animation on ${on.children.singleOrNull()?.debugName}")
-        myElement.hidden = false
+        // Through `shown`, not `hidden` directly: the AI driver reads `shown` to decide what is on screen.
+        on.shown = true
         totalTime = on.theme.transitionDuration.inWholeMilliseconds.toDouble()
         animation = (on.native.element as HTMLElement).animate(
             arrayOf(from, to),
@@ -164,8 +165,7 @@ private data class OngoingAnimation(
         closed = true
         job.cancel()
         log?.log("showHideAnimating: ${showHideAnimating.keys.joinToString { it.children.singleOrNull()?.debugName ?: "?" }}")
-        myElement.hidden = !goal
-        (on.parent as? RowOrCol)?.rerunOptimizedBottomMarginCalc()
+        on.shown = goal
         myElement.classList.remove("animatingShowHide")
         child.unpinSize()
     }
