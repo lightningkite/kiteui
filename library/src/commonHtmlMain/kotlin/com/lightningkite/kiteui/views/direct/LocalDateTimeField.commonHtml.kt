@@ -18,17 +18,11 @@ public actual class LocalDateTimeField actual constructor(context: ElementContex
         native.attributes.type = "datetime-local"
         native.classes.add("editable")
     }
-    public actual val content: MutableReactiveValue<LocalDateTime?> = object : MutableReactiveValue<LocalDateTime?>, BaseListenable() {
-        init {
-            native.addEventListener("input") {
-                invokeAllListeners()
-            }
-        }
-
-        override var value: LocalDateTime?
-            get() = native.attributes.valueString?.takeUnless { it.isEmpty() }?.let { LocalDateTime.parse(it) }
-            set(value) { native.attributes.valueString = value?.toString()?.take(charCount) }
-    }
+    public actual val content: MutableReactiveValue<LocalDateTime?> = native.vprop(
+        "input",
+        { attributes.valueString?.takeUnless { it.isEmpty() }?.let { LocalDateTime.parse(it) } },
+        { attributes.valueString = it?.toString()?.take(charCount) }
+    )
     init {
         native.addEventListener("keyup") { ev ->
             ev as KeyboardEvent
@@ -61,10 +55,10 @@ public actual class LocalDateTimeField actual constructor(context: ElementContex
         set(value) {
             field = value
             value?.let {
-                native.attributes.maxString = it.start.toString().take(charCount)
+                native.attributes.minString = it.start.toString().take(charCount)
                 native.attributes.maxString = it.endInclusive.toString().take(charCount)
             } ?: run {
-                native.attributes.maxString = null
+                native.attributes.minString = null
                 native.attributes.maxString = null
             }
         }
@@ -82,19 +76,11 @@ public actual class LocalDateField actual constructor(context: ElementContext) :
         native.attributes.type = "date"
         native.classes.add("editable")
     }
-    public actual val content: MutableReactiveValue<LocalDate?> = object : MutableReactiveValue<LocalDate?>, BaseListenable() {
-        init {
-            native.addEventListener("input") {
-                invokeAllListeners()
-            }
-        }
-
-        override var value: LocalDate?
-            get() = native.attributes.valueString?.takeUnless { it.isEmpty() }?.let { LocalDate.parse(it) }
-            set(value) {
-                native.attributes.valueString = value?.toString()?.take(charCount)
-            }
-    }
+    public actual val content: MutableReactiveValue<LocalDate?> = native.vprop(
+        "input",
+        { attributes.valueString?.takeUnless { it.isEmpty() }?.let { LocalDate.parse(it) } },
+        { attributes.valueString = it?.toString()?.take(charCount) }
+    )
     init {
         native.addEventListener("keyup") { ev ->
             ev as KeyboardEvent
@@ -148,18 +134,11 @@ public actual class LocalTimeField actual constructor(context: ElementContext) :
         native.classes.add("editable")
     }
 
-    public actual val content: MutableReactiveValue<LocalTime?> = object : MutableReactiveValue<LocalTime?>, BaseListenable() {
-        init {
-            native.addEventListener("input") {
-                invokeAllListeners()
-            }
-        }
-        override var value: LocalTime?
-            get() = native.attributes.valueString?.takeUnless { it.isEmpty() }?.let { LocalTime.parse(it) }
-            set(value) {
-                native.attributes.valueString = value?.toString()?.take(charCount)
-            }
-    }
+    public actual val content: MutableReactiveValue<LocalTime?> = native.vprop(
+        "input",
+        { attributes.valueString?.takeUnless { it.isEmpty() }?.let { LocalTime.parse(it) } },
+        { attributes.valueString = it?.toString()?.take(charCount) }
+    )
     init {
         native.addEventListener("keyup") { ev ->
             ev as KeyboardEvent
