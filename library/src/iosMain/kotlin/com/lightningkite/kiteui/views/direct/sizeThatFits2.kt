@@ -29,7 +29,9 @@ internal fun UIView.sizeThatFits2(
         CGSizeMake(w, h)
     } ?: size
     val measured = when (this) {
-        is LinearLayout,
+        // Traced like its ScrollLayout sibling: the aggregates alone cannot separate
+        // "measuring stacks is slow" from "everything is slow".
+        is LinearLayout -> PerformanceInfo["LinearLayout.sizeThatFits"] { sizeThatFits(newSizeInput) }
         is FrameLayout,
         is FrameLayoutButton,
             -> sizeThatFits(newSizeInput)

@@ -62,8 +62,9 @@ class MarkdownParserTest {
     fun testMultiLineParagraph() {
         val doc = parser.parse("Line one\nLine two")
         val para = doc.children.single() as MarkdownNode.Paragraph
-        // Multi-line paragraphs are joined with space
-        assertEquals("Line one Line two", (para.content.single() as MarkdownNode.Text).content)
+        // Multi-line paragraphs are joined with newline: the editor's model is the literal
+        // source text, and a soft break has to survive the roundtrip back out.
+        assertEquals("Line one\nLine two", (para.content.single() as MarkdownNode.Text).content)
     }
 
     // ================================
