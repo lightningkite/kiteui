@@ -5,6 +5,9 @@ import platform.UIKit.UIApplication
 import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIViewController
 
+/** Controllers whose [ElementContext.dismissSelf] ran before [ElementContext.present] showed them. */
+private val dismissedBeforePresented = mutableSetOf<UIViewController>()
+
 public actual class ElementContext(public val controller: UIViewController, parent: ElementContext? = null) : ElementContextCommonCode(parent) {
     public actual fun child(): ElementContext = ElementContext(controller, parent = this)
     /**
@@ -42,7 +45,11 @@ public actual class ElementContext(public val controller: UIViewController, pare
     public fun dismissSelf() {
         dismissing = true
         Log.info("Dismissing myself $controller through ${parent?.controller}")
-        controller.presentingViewController?.dismissViewControllerAnimated(true) {}
+        val presenting = controller.presentingViewController
+        // present() can still be waiting to show it (an overlay waits, and so does anything presented while
+        // another controller is leaving), so a dismissal now must stop that instead.
+        if (presenting == null) dismissedBeforePresented += controller
+        else presenting.dismissViewControllerAnimated(true) {}
     }
     public fun present(vc: UIViewController) {
         // 1. Try to find a valid controller in the ElementContext hierarchy
@@ -64,12 +71,14 @@ public actual class ElementContext(public val controller: UIViewController, pare
         }
 
         // 3. Perform the presentation on the host
-        if (host.presentedViewController != null) {
-            host.dismissViewControllerAnimated(true) {
-                host.presentViewController(vc, animated = true, completion = null)
-            }
-        } else {
+        fun show() {
+            if (dismissedBeforePresented.remove(vc)) return
             host.presentViewController(vc, animated = true, completion = null)
+        }
+        if (host.presentedViewController != null) {
+            host.dismissViewControllerAnimated(true) { show() }
+        } else {
+            show()
         }
     }
 
