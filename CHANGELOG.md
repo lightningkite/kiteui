@@ -125,6 +125,14 @@
   - Styled by `TableSemantic`, `TableHeaderSemantic`, `TableRowSemantic`, `TableCellSemantic` and
     `TableFooterSemantic`, which derive from the theme by default.
 
+### Forms
+
+- **New `field(label, validate) { }` and `field(validate) { }` in `views.l2`**, beside `field(label) { }`. They show the
+  `IssueTracking`'s issues under the input, and its invalid theme, once the user has tried to submit the form.
+- **New `ElementContext.submitAttempted`**, a `Signal<Boolean>`. A form's screen sets it at its top
+  (`context.submitAttempted = Signal(false)`) and sets it to `true` when Save is clicked; everything inside that screen
+  shares it, and nothing outside. Issues don't yet also show once a field is left, as that needs a focus-lost hook.
+
 ### Navigation
 
 - **Showing a page no longer focuses its first field.** `navigatorView` used to request focus on the
