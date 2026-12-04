@@ -111,6 +111,20 @@
   `HttpFetcher.Platform.fetch(...)` and `HttpFetcher.Platform.webSocket(...)`. `HttpFetcher.intercepted` takes a
   `List`, and `HttpFetcher.Intercepted(fetcher, interceptors)` is the class behind it.
 
+### Tables
+
+- **New `table`, `tableRecycler` and `tableWithSticky` in `views.l2`.** Each takes the data and a list of
+  `TableColumn`s (`TableColumn.text` or `TableColumn.custom`, sized by weight or fixed width); the columns may be a
+  `Reactive` list, so they can be added, removed or reordered.
+  - Below `stackedBelow` (40rem), `table` and `tableRecycler` hide the header and show each row as label/value pairs.
+  - `tableRecycler` recycles its rows, takes an `id` for each item, and calls `onLastVisible` as the last row on screen
+    changes, for paging. When every column has a fixed width and they don't fit, it scrolls sideways.
+  - `tableWithSticky` pins its `stickyColumns` while the rest scroll sideways, and shows a footer row when a column has
+    a `footer`.
+  - `rowContainer = linkTo { ItemPage(it.id) }` makes each row a link; `rowTheme` themes a row by its item.
+  - Styled by `TableSemantic`, `TableHeaderSemantic`, `TableRowSemantic`, `TableCellSemantic` and
+    `TableFooterSemantic`, which derive from the theme by default.
+
 ### Navigation
 
 - **Showing a page no longer focuses its first field.** `navigatorView` used to request focus on the
