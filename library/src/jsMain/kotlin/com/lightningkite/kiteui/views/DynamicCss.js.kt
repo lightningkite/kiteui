@@ -4,7 +4,6 @@ import com.lightningkite.kiteui.models.Font
 import com.lightningkite.kiteui.navigation.basePath
 import kotlinx.browser.document
 import kotlinx.dom.appendText
-import org.w3c.dom.DOMException
 import org.w3c.dom.HTMLLinkElement
 import org.w3c.dom.HTMLScriptElement
 import org.w3c.dom.HTMLStyleElement
@@ -57,7 +56,7 @@ public actual class DynamicCss actual constructor(public actual val basePath: St
         try {
             return customStyleSheet.insertRule(rule, index)
         } catch (e: Throwable) {
-            throw Exception("Failed to add rule (${(e as? DOMException)?.name}: ${e.message}) $rule", e)
+            throw Exception("Failed to add rule (${e.asDynamic().name}: ${e.message}) $rule", e)
         }
     }
 
