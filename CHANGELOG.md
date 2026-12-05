@@ -146,6 +146,10 @@
   on the container on web (via `tabindex="-1"`), a screen-changed notification on iOS, and an
   accessibility pane title - taken from `Page.title` - on Android.
 
+- **The browser's back button now respects `CanBlockBack` on web.** It used to swap pages without asking the
+  current page, so `onNavigateAwayAttempt()` only guarded in-app navigation and closing the tab. Now a page
+  that refuses gets the same "leave this page?" confirmation, and staying puts its URL back.
+
 ### HTTP
 
 - `HttpHeaders.delete` is renamed to `remove`, matching Kotlin's collections. `delete` is deprecated.

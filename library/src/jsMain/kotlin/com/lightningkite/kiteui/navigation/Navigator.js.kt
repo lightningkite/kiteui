@@ -101,7 +101,8 @@ public actual fun PageNavigator.bindToPlatform(context: ElementContext) {
 
         // Dialog-dismiss intercept: if a dismissable dialog is open, close it
         // and re-push the current URL so the browser back button still works.
-        if (context.dismissTopDialog()) {
+        // Likewise when the page refuses to be left (CanBlockBack): browser back doesn't go through navigate().
+        if (context.dismissTopDialog() || !allowNavigate) {
             val currentUrl = routes.render(stack.value.lastOrNull() ?: return@addEventListener)
                 ?.urlLikePath ?: return@addEventListener
             window.history.pushState(null, "", basePath + currentUrl.render())
