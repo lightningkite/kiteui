@@ -5,6 +5,7 @@ package com.lightningkite.kiteui.views.l2
 import com.lightningkite.kiteui.PerformanceInfo
 import com.lightningkite.kiteui.UnsafeModifier
 import com.lightningkite.kiteui.WeakReference
+import com.lightningkite.kiteui.debugMode
 import com.lightningkite.kiteui.markdown.MarkdownNode
 import com.lightningkite.kiteui.markdown.MarkdownParser
 import com.lightningkite.kiteui.models.*
@@ -40,8 +41,7 @@ private val StyleTraits: UInt = UIFontDescriptorTraitBold or UIFontDescriptorTra
 
 internal val SwipeRightSelector = NSSelectorFromString("swipeRight:")
 internal val SwipeLeftSelector = NSSelectorFromString("swipeLeft:")
-internal val LinkTapSelector = NSSelectorFromString("handleLinkTap:")
-internal val EditorGestureSelectors = listOf(SwipeRightSelector, SwipeLeftSelector, LinkTapSelector)
+internal val EditorGestureSelectors = listOf(SwipeRightSelector, SwipeLeftSelector)
 
 // ---------------------------------------------------------------------------
 // NSRange plumbing
@@ -78,6 +78,43 @@ internal fun UIView.findScrollView(): UIScrollView? {
     }
     return null
 }
+
+/**
+ * The long-press recognizers attached in this view's subtree.
+ *
+ * One with nothing bound to it still takes part: until it gives up - half a second after
+ * touch-down, or as soon as the finger moves past its allowance - it competes with whatever
+ * else wants the same touch, and losing that fight is what a swipe that goes nowhere looks
+ * like.
+ */
+private fun UIView.longPressRecognizers(): List<UIGestureRecognizer> {
+    val found = ArrayList<UIGestureRecognizer>()
+    fun walk(view: UIView) {
+        view.gestureRecognizers.orEmpty().forEach {
+            if (it is UILongPressGestureRecognizer) found.add(it)
+        }
+        view.subviews.forEach { (it as? UIView)?.let { child -> walk(child) } }
+    }
+    walk(this)
+    return found
+}
+
+private fun UIView.dropInertLongPressRecognizers() {
+    longPressRecognizers().forEach { it.view?.removeGestureRecognizer(it) }
+}
+
+/**
+ * How far to shift a pinned toolbar down so its bottom lands on the keyboard's top edge.
+ *
+ * [appliedBottomPadding] is what the container's own layout used to inset it, and
+ * [keyboardInset] is the part of that the keyboard observer deliberately leaves *inside*
+ * the container: it raises the container by `keyboardHeight - safeAreaInsets.bottom`, so the
+ * home-indicator region stays under the keys. Cancelling the padding in full would put the
+ * toolbar into the keyboard by exactly [keyboardInset] - a whole toolbar's worth of coverage
+ * on a notched device, and no visible effect on one without a home indicator.
+ */
+internal fun pinnedToolbarShift(appliedBottomPadding: Double, keyboardInset: Double): Double =
+    appliedBottomPadding - keyboardInset
 
 // ---------------------------------------------------------------------------
 // Fonts
@@ -688,11 +725,6 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         fun swipeLeft(sender: UISwipeGestureRecognizer) {
             owner.get()?.modifyIndent(false)
         }
-
-        @ObjCAction
-        fun handleLinkTap(sender: UITapGestureRecognizer) {
-            owner.get()?.handleLinkTapGesture(sender)
-        }
     }
 
     internal val gestureActions: GestureActions = GestureActions(WeakReference(this))
@@ -745,10 +777,9 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         swipeLeft.direction = UISwipeGestureRecognizerDirectionLeft
         swipeLeft.cancelsTouchesInView = false
         addGestureRecognizer(swipeLeft)
-
-        val linkTap = UITapGestureRecognizer(gestureActions, LinkTapSelector)
-        linkTap.cancelsTouchesInView = false
-        addGestureRecognizer(linkTap)
+        // No tap recognizer of ours: link taps go through
+        // textView(_:shouldInteractWith:inRange:interaction:) in the delegate instead, so
+        // nothing of ours competes with UIKit's own single-tap recognizer for the caret.
     }
 
     private val documentText: String get() = nativeTextView.attributedText.string
@@ -773,35 +804,6 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         val start = wanted.start.coerceIn(0, total)
         val end = (start + wanted.count).coerceIn(start, total)
         nativeTextView.selectedRange = rangeOf(start, end - start)
-    }
-
-    /**
-     * Body of the recognizers' `handleLinkTap:`; the action itself lives on [GestureActions]
-     * because UIKit can only send selectors to an NSObject.
-     */
-    private fun handleLinkTapGesture(sender: UITapGestureRecognizer) {
-        if (sender.state != UIGestureRecognizerStateEnded) return
-        val position = nativeTextView.closestPositionToPoint(sender.locationInView(nativeTextView)) ?: return
-        val offset = nativeTextView.offsetFromPosition(nativeTextView.beginningOfDocument, toPosition = position)
-        if (offset < 0L) return
-        val index = offset.toInt()
-        if (index >= documentLength) return
-
-        val attributed = nativeTextView.attributedText
-        val value = attributed.attribute(NSLinkAttributeName, atIndex = index.toULong(), effectiveRange = null)
-            ?: return
-        val url = urlOfString(value)
-        if (url.isEmpty()) return
-
-        var start = index
-        while (start > 0 &&
-            attributed.attribute(NSLinkAttributeName, atIndex = (start - 1).toULong(), effectiveRange = null) != null
-        ) start--
-        var end = index + 1
-        while (end < documentLength &&
-            attributed.attribute(NSLinkAttributeName, atIndex = end.toULong(), effectiveRange = null) != null
-        ) end++
-        editLink(url, rangeOf(start, end - start))
     }
 
     private fun modifyIndent(increase: Boolean) {
@@ -903,6 +905,30 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
 
         override fun textViewDidEndEditing(textView: UITextView) {
             unpinToolbar()
+        }
+
+        /**
+         * A tap on a link. Handled through the delegate rather than a UITapGestureRecognizer
+         * of our own: UIKit places the caret from its own single-tap recognizer on the text
+         * view, and a second tap recognizer competing with it is the kind of thing that makes
+         * a tap land sometimes and not others. This fires only for real link taps, which is
+         * exactly what the old recognizer was scanning for after the fact.
+         *
+         * Returning false means "do not open the URL" - we open the link editor instead.
+         */
+        override fun textView(
+            textView: UITextView,
+            shouldInteractWithURL: NSURL,
+            inRange: CValue<NSRange>,
+            interaction: UITextItemInteraction
+        ): Boolean {
+            val start = inRange.start
+            val length = inRange.count
+            if (length <= 0) return true
+            val url = urlOfString(shouldInteractWithURL)
+            if (url.isEmpty()) return true
+            editLink(url, rangeOf(start, length))
+            return false
         }
 
         override fun textViewDidChangeSelection(textView: UITextView) {
@@ -1061,7 +1087,21 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         // touch meant for its content for ~150ms before passing it on - on a main thread that
         // is already busy that reads as "the button did nothing". Deliver at once. Scoped to
         // this toolbar rather than every scroll view in the app.
-        children.getOrNull(1)?.underlyingNativeElement?.native?.findScrollView()?.delaysContentTouches = false
+        //
+        // Note what this does *not* do: it decides when the button sees the touch, not which
+        // of the button and the strip's pan wins it. That contest is settled by the
+        // recognizers below, which is why a swipe that starts on a button scrolls while one
+        // that starts on the padding scrolls too.
+        val strip = children.getOrNull(1)?.underlyingNativeElement?.native?.findScrollView()
+        strip?.delaysContentTouches = false
+
+        // Each button in the strip also carries a long-press recognizer for an action none
+        // of them bind. It cannot fire, but for the half second after touch-down it is a
+        // live recognizer competing with the strip's pan, and winning that fight is what a
+        // swipe that begins on a button looks like: the button lights up, the pan never
+        // starts, and the drag does nothing until the finger lifts. These buttons are built
+        // right here and only ever use onClick, so theirs go.
+        strip?.dropInertLongPressRecognizers()
     }
 
     /**
@@ -1109,8 +1149,16 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
      * under the view controller's own view. The keyboard observer moves *its* bottom, so
      * putting the toolbar at the bottom of it puts the toolbar above the keyboard without
      * doing any keyboard arithmetic of our own.
+     *
+     * The controller's own view looks like an equally good candidate - it is higher up and
+     * it is in the same chain - but the keyboard never moves it. A toolbar pinned there
+     * keeps a fixed distance from the keys instead of tracking them, which is what
+     * "sticky but not flush" looks like.
      */
-    private fun raisedContainer(startingAt: UIView): UIView? {
+    internal fun raisedContainer(startingAt: UIView): UIView? {
+        raisedRootContainer(startingAt)?.let { return it }
+        // Not under a kiteUi root (a tree built some other way): fall back to the outermost
+        // view in the chain, which is at least a stable thing to pin against.
         var candidate: UIView? = startingAt
         while (candidate?.superview?.superview != null) candidate = candidate.superview
         return if (candidate?.superview != null) candidate else null
@@ -1147,6 +1195,48 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         toolbar.extensionSizeConstraints = SizeConstraints(height = height.dp)
         container.addSubview(toolbar)
 
+        // Where the toolbar has to end up: flush with the keyboard's top edge.
+        //
+        // The container's own bottom deliberately sits *below* that edge - the observer raises
+        // it by `keyboardHeight - window.safeAreaInsets.bottom`, leaving the home-indicator
+        // region inside it. Cancelling the container's whole bottom padding (what this did)
+        // therefore pushed the toolbar into the keys by exactly that much: half a toolbar on
+        // a notched device, nothing at all on one without a home indicator, which is why it
+        // read as a gap before and as coverage now.
+        //
+        // So cancel the padding the layout applies, minus the inset the observer left behind.
+        // Force the pass first so the toolbar is measured where the layout put it rather than
+        // where the document did. The shift equals padding-minus-inset, a constant rather than
+        // a position, so it stays right as the keyboard resizes the container - and setFrame
+        // and setBounds leave the transform alone, so it survives those passes.
+        container.setNeedsLayout()
+        container.layoutIfNeeded()
+        val keyboardInset = container.window?.safeAreaInsets?.useContents { bottom } ?: 0.0
+        val applied = (container.extensionPadding ?: Edges.ZERO)
+            .plus(container.extensionSafeInsetPadding ?: Edges.ZERO).bottom.value
+        toolbar.transform = CGAffineTransformMakeTranslation(0.0, pinnedToolbarShift(applied, keyboardInset))
+
+        if (debugMode) {
+            val scroller = toolbar.findScrollView()
+            val contentWidth = scroller?.let { it.contentSize.useContents { width } }
+            val delaysTouches = scroller?.delaysContentTouches
+            val longPresses = scroller?.longPressRecognizers()?.size
+            val (frameX, frameY) = toolbar.frame.useContents { origin.x to origin.y }
+            val (frameWidth, frameHeight) = toolbar.frame.useContents { size.width to size.height }
+            val landed = toolbar.frame.useContents { origin.y + size.height }
+            val containerHeight = container.frame.useContents { size.height }
+            val containerName = container.toString().substringAfter('<').substringBefore(';')
+            println(
+                "MARKDOWN-EDITOR-PIN container=$containerName $containerHeight " +
+                        "toolbar=$frameX,$frameY ${frameWidth}x$frameHeight " +
+                        "landed=$landed target=${containerHeight - keyboardInset} " +
+                        "keyboardInset=$keyboardInset applied=$applied " +
+                        "shift=${pinnedToolbarShift(applied, keyboardInset)} " +
+                        "contentWidth=$contentWidth " +
+                        "delaysTouches=$delaysTouches longPresses=$longPresses"
+            )
+        }
+
         pinnedToolbar = toolbar
         pinnedSpacer = spacer
         pinnedLayout = layout
@@ -1168,6 +1258,7 @@ public actual class MarkdownRichTextEditor actual constructor(context: ElementCo
         toolbar.removeFromSuperview()
         toolbar.extensionVerticalAlign = previousAlign
         toolbar.extensionSizeConstraints = previousConstraints
+        toolbar.transform = CGAffineTransformMake(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
         if (layout == null) return
 
         val slot = spacer?.let { layout.arrangedSubviews.indexOf(it) } ?: -1
