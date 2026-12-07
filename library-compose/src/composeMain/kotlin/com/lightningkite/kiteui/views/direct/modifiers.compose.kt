@@ -87,13 +87,23 @@ internal fun enableScrolling(element: Element, vertical: Boolean, horizontal: Bo
     return ScrollingBehaviorImpl(native, horizontal = horizontal, vertical = vertical).also { native.scrolling = it }
 }
 
+// The hint opened last. Opening a popover closes the open one, so a hint opens only over another hint: a
+// hover is seen a moment after the click it came with, by when that click may have opened this element's menu.
+private var lastHint: Popover? = null
+
 // The web also opens these on contextmenu (a right click or long press); hovering covers that on a desktop.
 public actual fun ElementWriter.hintPopover(
     preferredDirection: PopoverPreferredDirection,
     setup: ViewWriter.() -> Unit,
 ): ElementWriter = beforeSetup {
     val popover = AnchoredPopover(source = this, anchor = this)
-    reactive { if (underlyingNativeElement.hovered()) popover.open(preferredDirection, setup) }
+    reactive {
+        if (!underlyingNativeElement.hovered()) return@reactive
+        val open = context.currentPopover
+        if (open != null && open !== lastHint) return@reactive
+        popover.open(preferredDirection, setup)
+        lastHint = popover.opened
+    }
 }
 
 public actual fun ElementWriter.textPopover(message: String): ElementWriter = hintPopover {
