@@ -1,5 +1,8 @@
+@file:OptIn(ExperimentalKiteUi::class)
+
 package com.lightningkite.mppexampleapp.internal
 
+import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.models.*
 import com.lightningkite.kiteui.navigation.Page
@@ -44,8 +47,8 @@ object TablePage : Page {
                 rowTheme = { if (it.role == "Manager") ImportantSemantic else ThemeDerivation.None },
             )
 
-            h2 { content = "tableRecycler, fixed columns wider than the screen" }
-            sizeConstraints(height = 20.rem).tableRecycler(
+            h2 { content = "tableWindowed, fixed columns wider than the screen" }
+            sizeConstraints(height = 20.rem).tableWindowed(
                 Constant(employees),
                 id = { it.id },
                 TableColumn.text({ "Name" }, 14.rem) { it.name },

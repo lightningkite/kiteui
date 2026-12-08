@@ -113,17 +113,20 @@
 
 ### Tables
 
-- **New `table`, `tableRecycler` and `tableWithSticky` in `views.l2`.** Each takes the data and a list of
+- **New `table`, `tableWindowed` and `tableWithSticky` in `views.l2`, all `@ExperimentalKiteUi`** (as are
+  `TableColumn`, `TableRowContainer`, `linkTo` and the table semantics). Each takes the data and a list of
   `TableColumn`s (`TableColumn.text` or `TableColumn.custom`, sized by weight or fixed width); the columns may be a
   `Reactive` list, so they can be added, removed or reordered.
-  - Below `stackedBelow` (40rem), `table` and `tableRecycler` hide the header and show each row as label/value pairs.
-  - `tableRecycler` recycles its rows, takes an `id` for each item, and calls `onLastVisible` as the last row on screen
-    changes, for paging. When every column has a fixed width and they don't fit, it scrolls sideways.
+  - Below `stackedBelow` (40rem), `table` and `tableWindowed` hide the header and show each row as label/value pairs.
+  - `tableWindowed` is built on `windowedList`, so it renders only the rows near the screen. It takes an `id` for each
+    item and calls `onLastVisible` as the last rendered row changes, for paging. It needs a bounded height. When every
+    column has a fixed width and they don't fit, it scrolls sideways.
   - `tableWithSticky` pins its `stickyColumns` while the rest scroll sideways, and shows a footer row when a column has
     a `footer`.
   - `rowContainer = linkTo { ItemPage(it.id) }` makes each row a link; `rowTheme` themes a row by its item.
   - Styled by `TableSemantic`, `TableHeaderSemantic`, `TableRowSemantic`, `TableCellSemantic` and
     `TableFooterSemantic`, which derive from the theme by default.
+- `ExperimentalKiteUi` can mark a typealias.
 
 ### Forms
 

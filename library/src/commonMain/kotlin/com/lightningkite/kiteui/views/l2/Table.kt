@@ -1,6 +1,8 @@
+@file:OptIn(ExperimentalKiteUi::class)
+
 package com.lightningkite.kiteui.views.l2
 
-import com.lightningkite.kiteui.afterTimeout
+import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.models.*
 import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.reactive.AppState
@@ -16,6 +18,7 @@ import com.lightningkite.reactive.core.remember
 /**
  * Semantic for a whole [table]: the spacing between its rows and inside its cells.
  * */
+@ExperimentalKiteUi
 public data object TableSemantic : Semantic("table") {
     override fun default(theme: Theme): ThemeAndBack = theme.withoutBack(
         gap = theme.gap / 4,
@@ -26,6 +29,7 @@ public data object TableSemantic : Semantic("table") {
 /**
  * Semantic for a [table]'s header row, rounded on its top corners
  * */
+@ExperimentalKiteUi
 public data object TableHeaderSemantic : Semantic("table-header") {
     override fun default(theme: Theme): ThemeAndBack = theme[ImportantSemantic].theme.withBack(
         cornerRadii = CornerRadii.PerCorner(theme.fixedCornerRadius(), topLeft = true, topRight = true),
@@ -36,6 +40,7 @@ public data object TableHeaderSemantic : Semantic("table-header") {
 /**
  * Semantic for each row of a [table]
  * */
+@ExperimentalKiteUi
 public data object TableRowSemantic : Semantic("table-row") {
     override fun default(theme: Theme): ThemeAndBack = theme[CardSemantic].theme.withBack(
         cornerRadii = CornerRadii.Fixed(0.px),
@@ -46,11 +51,13 @@ public data object TableRowSemantic : Semantic("table-row") {
 /**
  * Semantic for each cell of a [table]
  * */
+@ExperimentalKiteUi
 public data object TableCellSemantic : Semantic("table-cell")
 
 /**
  * Semantic for the footer row of [tableWithSticky], rounded on its bottom corners
  * */
+@ExperimentalKiteUi
 public data object TableFooterSemantic : Semantic("table-footer") {
     override fun default(theme: Theme): ThemeAndBack = theme[ImportantSemantic].theme.withBack(
         cornerRadii = CornerRadii.PerCorner(theme.fixedCornerRadius(), bottomLeft = true, bottomRight = true),
@@ -80,6 +87,7 @@ private fun Theme.fixedCornerRadius(): Dimension = when (val base = cornerRadii)
  * @param footer Text under the column.  Only [tableWithSticky] shows footers.
  * @param render Renders one row's cell.
  * */
+@ExperimentalKiteUi
 public class TableColumn<T>(
     public val name: ReactiveContext.() -> String,
     public val sizing: Sizing,
@@ -135,11 +143,13 @@ public class TableColumn<T>(
  * Wraps each row of a table in an element of your choosing, such as a link or a button.  It receives the row's value
  * and returns the writer the row's cells go into.
  * */
+@ExperimentalKiteUi
 public typealias TableRowContainer<T> = ElementWriter.CanAddTheme.(Reactive<T>) -> ElementWriter.CanAddTheme
 
 /**
  * A [TableRowContainer] that makes the whole row a link to [destination].
  * */
+@ExperimentalKiteUi
 public fun <T> linkTo(destination: (T) -> Page): TableRowContainer<T> = { row ->
     link {
         ::to label@{
@@ -153,12 +163,13 @@ public fun <T> linkTo(destination: (T) -> Page): TableRowContainer<T> = { row ->
  * A table of [data], one row per item and one cell per column.
  *
  * Narrower than [stackedBelow], the header is hidden and each row becomes a column of label/value pairs.
- * Every row is rendered; for long lists use [tableRecycler].
+ * Every row is rendered; for long lists use [tableWindowed].
  *
  * @param rowTheme An extra theme for a row, such as [DangerSemantic] for an overdue one.
  * @param emptyText Shown in place of the rows when [data] is empty.
  * @param rowContainer Wraps each row; see [linkTo].
  * */
+@ExperimentalKiteUi
 public fun <T> ElementWriter.CanAddTheme.table(
     data: Reactive<List<T>>,
     columns: Reactive<List<TableColumn<T>>>,
@@ -177,6 +188,7 @@ public fun <T> ElementWriter.CanAddTheme.table(
 /**
  * A table of [data] with a fixed set of [columns]; see the overload taking reactive columns.
  * */
+@ExperimentalKiteUi
 public fun <T> ElementWriter.CanAddTheme.table(
     data: Reactive<List<T>>,
     vararg columns: TableColumn<T>,
@@ -187,16 +199,18 @@ public fun <T> ElementWriter.CanAddTheme.table(
 ): Unit = table(data, Constant(columns.toList()), rowTheme, stackedBelow, emptyText, rowContainer)
 
 /**
- * A [table] whose rows are recycled, for long lists.  It needs a bounded height, such as [expanding].
+ * A [table] that renders only the rows near the screen, for long lists; see [windowedList].  It needs a bounded
+ * height, such as [expanding].
  *
  * When every column is [TableColumn.Sizing.Fixed] and together they are wider than the table, the table scrolls
  * sideways instead of squeezing them.
  *
  * @param id Identifies each item, so a row follows its item when the list changes.
- * @param onLastVisible Called with the index of the last row on screen whenever it changes; raise a query's limit here
+ * @param onLastVisible Called with the index of the last row rendered (on screen or just below it) whenever it changes; raise a query's limit here
  * to page in more rows.
  * */
-public fun <T> ElementWriter.CanAddTheme.tableRecycler(
+@ExperimentalKiteUi
+public fun <T> ElementWriter.CanAddTheme.tableWindowed(
     data: Reactive<List<T>>,
     id: (T) -> Any?,
     columns: Reactive<List<TableColumn<T>>>,
@@ -214,24 +228,19 @@ public fun <T> ElementWriter.CanAddTheme.tableRecycler(
         }.col {
             shownWhen { AppState.windowInfo().width > stackedBelow }.themed(TableHeaderSemantic).headerRow(columns)
             shownWhen { data().isEmpty() }.emptyRow(emptyText)
-            expanding.unpadded.recyclerView {
+            expanding.unpadded.windowedList {
                 children(data, id) { row -> stackingRow(row, columns, rowTheme, stackedBelow, rowContainer) }
                 reactive { onLastVisible(lastIndex()) }
-                // On web, ProgrammaticLayout drops invalidateLayout() calls made during a layout pass and for 1 ms
-                // after it, so rows that arrive then are never laid out until a resize.  Re-setting data asks again.
-                reactive {
-                    data()
-                    afterTimeout(50) { this@recyclerView.data = this@recyclerView.data }
-                }
             }
         }
     }
 }
 
 /**
- * A [tableRecycler] with a fixed set of [columns]; see the overload taking reactive columns.
+ * A [tableWindowed] with a fixed set of [columns]; see the overload taking reactive columns.
  * */
-public fun <T> ElementWriter.CanAddTheme.tableRecycler(
+@ExperimentalKiteUi
+public fun <T> ElementWriter.CanAddTheme.tableWindowed(
     data: Reactive<List<T>>,
     id: (T) -> Any?,
     vararg columns: TableColumn<T>,
@@ -240,7 +249,7 @@ public fun <T> ElementWriter.CanAddTheme.tableRecycler(
     emptyText: ReactiveContext.() -> String = { "No items" },
     rowContainer: TableRowContainer<T> = { this },
     onLastVisible: (index: Int) -> Unit = {},
-): Unit = tableRecycler(data, id, Constant(columns.toList()), rowTheme, stackedBelow, emptyText, rowContainer, onLastVisible)
+): Unit = tableWindowed(data, id, Constant(columns.toList()), rowTheme, stackedBelow, emptyText, rowContainer, onLastVisible)
 
 /**
  * A table whose [stickyColumns] stay pinned at the start while the other [columns] scroll sideways.
@@ -248,6 +257,7 @@ public fun <T> ElementWriter.CanAddTheme.tableRecycler(
  * Rows are [rowHeight] tall so the two halves line up, and the table never stacks.  Shows a footer row if any column
  * has a [TableColumn.footer].
  * */
+@ExperimentalKiteUi
 public fun <T> ElementWriter.CanAddTheme.tableWithSticky(
     data: Reactive<List<T>>,
     stickyColumns: Reactive<List<TableColumn<T>>>,

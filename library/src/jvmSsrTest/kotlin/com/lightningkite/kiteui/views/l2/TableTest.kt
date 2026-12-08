@@ -1,5 +1,8 @@
+@file:OptIn(ExperimentalKiteUi::class)
+
 package com.lightningkite.kiteui.views.l2
 
+import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.models.WindowStatistics
 import com.lightningkite.kiteui.models.px
 import com.lightningkite.kiteui.models.rem
@@ -52,6 +55,17 @@ class TableTest {
             table(Constant(emptyList<Person>()), name, city, emptyText = { "Nobody yet" })
         }
     }) {
+        assertTextVisible("Nobody yet", "page")
+    }
+
+    @Test
+    fun windowedTableShowsHeaderAndEmptyText() = uiTest(content = {
+        col {
+            debugName = "page"
+            sizeConstraints(height = 20.rem).tableWindowed(Constant(emptyList<Person>()), id = { it.name }, name, city, emptyText = { "Nobody yet" })
+        }
+    }) {
+        assertTextVisible("Name", "page")
         assertTextVisible("Nobody yet", "page")
     }
 

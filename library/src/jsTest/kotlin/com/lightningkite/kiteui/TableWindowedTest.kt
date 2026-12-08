@@ -1,4 +1,4 @@
-@file:OptIn(DelicateCoroutinesApi::class)
+@file:OptIn(DelicateCoroutinesApi::class, ExperimentalKiteUi::class)
 
 package com.lightningkite.kiteui
 
@@ -8,7 +8,7 @@ import com.lightningkite.kiteui.views.direct.RowOrCol
 import com.lightningkite.kiteui.views.direct.col
 import com.lightningkite.kiteui.views.direct.sizeConstraints
 import com.lightningkite.kiteui.views.l2.TableColumn
-import com.lightningkite.kiteui.views.l2.tableRecycler
+import com.lightningkite.kiteui.views.l2.tableWindowed
 import com.lightningkite.reactive.core.Constant
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
@@ -20,15 +20,15 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** [tableRecycler] needs real layout, which the JVM SSR tests don't do. */
-class TableRecyclerTest {
+/** [tableWindowed] needs real layout, which the JVM SSR tests don't do. */
+class TableWindowedTest {
     private val rows = (0 until 100).toList()
 
     private fun mount(width: Int, vararg columns: TableColumn<Int>, onLastVisible: (Int) -> Unit = {}): HTMLElement {
         lateinit var container: RowOrCol
         root(Theme(id = "unitTest")) {
             container = sizeConstraints(width = width.px, height = 300.px).col {
-                tableRecycler(Constant(rows), id = { it }, *columns, stackedBelow = 0.px, onLastVisible = onLastVisible)
+                tableWindowed(Constant(rows), id = { it }, *columns, stackedBelow = 0.px, onLastVisible = onLastVisible)
             }
         }
         return container.native.element as HTMLElement
@@ -45,7 +45,7 @@ class TableRecyclerTest {
         val firstLast = lastVisible.lastOrNull()
         assertTrue(firstLast != null && firstLast in 1 until 99, "last visible: $lastVisible")
 
-        val scroller = table.querySelector(".scroll-vertical") as HTMLElement
+        val scroller = table.querySelector("[role=list]") as HTMLElement
         scroller.scrollTop = 2000.0
         delay(500)
         assertTrue(lastVisible.last() > firstLast, "scrolling down should report a later row: $lastVisible")
