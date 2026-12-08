@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.views.direct
 
+import com.lightningkite.kiteui.InternalKiteUi
 import com.lightningkite.kiteui.models.ScreenTransition
 import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.navigation.render
@@ -9,6 +10,11 @@ import com.lightningkite.kiteui.views.ViewWriter
 import com.lightningkite.reactive.context.*
 import com.lightningkite.reactive.context.reactive
 import com.lightningkite.reactive.core.Reactive
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.job
+import kotlin.coroutines.CoroutineContext
 
 public expect class SwapView(context: ElementContext) : ElementWithChildren, NativeElement {
     override val underlyingNativeElement: SwapView
@@ -18,12 +24,37 @@ public expect class SwapView(context: ElementContext) : ElementWithChildren, Nat
      * Replaces the shown view with the one [createNewView] writes, animating the change with [transition].
      *
      * Each new view gets its own child of this view's context, so context values it sets aren't seen by the views
-     * shown before or after it.
+     * shown before or after it.  What [createNewView] launches, observes or listens for itself, outside the views it
+     * writes (such as at the top of a page's `render`), is stopped by the next swap, as those views are.
      */
     public fun swap(
         transition: ScreenTransition = ScreenTransition.Fade,
         createNewView: ViewWriter.() -> Unit
     )
+}
+
+/**
+ * Hands out a scope for each view a [SwapView] swaps in.  Each is a child of the swap view's, and ends when the next
+ * is handed out, or with the swap view.
+ */
+@InternalKiteUi
+public class SwapScopes(private val swap: CoroutineScope) {
+    private var current: Job? = null
+
+    /** Ends the scope this handed out last, and returns a new one. */
+    public fun next(): CoroutineScope {
+        current?.cancel()
+        // Claude: a supervisor, as an element's is, so one failed coroutine doesn't stop the others.
+        val job = SupervisorJob(swap.coroutineContext.job)
+        current = job
+        return CoroutineScope(swap.coroutineContext + job)
+    }
+}
+
+/** A writer that writes as [writer] does, but whose coroutines run in [scope]. */
+@InternalKiteUi
+public class ScopedViewWriter(private val writer: ViewWriter, scope: CoroutineScope) : ViewWriter by writer {
+    override val coroutineContext: CoroutineContext = scope.coroutineContext
 }
 
 public inline fun <T> SwapView.swapping(

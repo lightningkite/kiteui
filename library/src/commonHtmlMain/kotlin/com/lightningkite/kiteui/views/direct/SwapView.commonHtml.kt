@@ -1,9 +1,11 @@
 package com.lightningkite.kiteui.views.direct
 
+import com.lightningkite.kiteui.InternalKiteUi
 import com.lightningkite.kiteui.models.ScreenTransition
 import com.lightningkite.kiteui.views.*
 
 
+@OptIn(InternalKiteUi::class)
 public actual class SwapView actual constructor(context: ElementContext) : NativeContainerElement(context) {
     actual override val underlyingNativeElement: SwapView get() = this
 
@@ -20,8 +22,10 @@ public actual class SwapView actual constructor(context: ElementContext) : Nativ
     }
 
     internal var previousLast: Element? = null
+    private val scopes = SwapScopes(this)
     public actual fun swap(transition: ScreenTransition, createNewView: ViewWriter.() -> Unit) {
-        nativeSwap(transition, createNewView)
+        val scope = scopes.next()
+        nativeSwap(transition) { ScopedViewWriter(this, scope).createNewView() }
     }
 }
 
