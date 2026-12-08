@@ -14,7 +14,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.job
-import kotlin.coroutines.CoroutineContext
 
 public expect class SwapView(context: ElementContext) : ElementWithChildren, NativeElement {
     override val underlyingNativeElement: SwapView
@@ -49,12 +48,6 @@ public class SwapScopes(private val swap: CoroutineScope) {
         current = job
         return CoroutineScope(swap.coroutineContext + job)
     }
-}
-
-/** A writer that writes as [writer] does, but whose coroutines run in [scope]. */
-@InternalKiteUi
-public class ScopedViewWriter(private val writer: ViewWriter, scope: CoroutineScope) : ViewWriter by writer {
-    override val coroutineContext: CoroutineContext = scope.coroutineContext
 }
 
 public inline fun <T> SwapView.swapping(

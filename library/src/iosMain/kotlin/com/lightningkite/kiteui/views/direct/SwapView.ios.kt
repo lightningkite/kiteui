@@ -7,6 +7,7 @@ import com.lightningkite.kiteui.models.ScreenTransition
 import com.lightningkite.kiteui.views.ContainerElement
 import com.lightningkite.kiteui.views.Element
 import com.lightningkite.kiteui.views.ElementContext
+import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.ElementWithChildren
 import com.lightningkite.kiteui.views.NativeContainerElement
 import com.lightningkite.kiteui.views.ViewWriter
@@ -16,8 +17,8 @@ import com.lightningkite.kiteui.views.extensionIgnoreInteraction
 import com.lightningkite.kiteui.views.informParentOfSizeChange
 import com.lightningkite.kiteui.views.produceExactlyOneElement
 import com.lightningkite.kiteui.views.produceAtMostOneView
-import com.lightningkite.kiteui.views.withChildContext
 import com.lightningkite.kiteui.views.withoutAnimation
+import kotlin.coroutines.CoroutineContext
 
 
 @OptIn(ExperimentalKiteUi::class, InternalKiteUi::class)
@@ -45,7 +46,13 @@ public actual class SwapView actual constructor(context: ElementContext): Native
         var newView: Element? = null
         val scope = scopes.next()
         withoutAnimation {
-            newView = produceAtMostOneView { ScopedViewWriter(withChildContext(), scope).createNewView() }
+            newView = produceAtMostOneView {
+                val producer = this
+                object : ViewWriter, ElementWriter by producer {
+                    override val context: ElementContext = producer.context.child()
+                    override val coroutineContext: CoroutineContext = scope.coroutineContext
+                }.createNewView()
+            }
             println("Swapping to $newView")
             currentView = newView
         }
