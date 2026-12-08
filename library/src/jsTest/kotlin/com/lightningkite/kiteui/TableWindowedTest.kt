@@ -6,6 +6,7 @@ import com.lightningkite.kiteui.models.Theme
 import com.lightningkite.kiteui.models.px
 import com.lightningkite.kiteui.views.direct.RowOrCol
 import com.lightningkite.kiteui.views.direct.col
+import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.direct.sizeConstraints
 import com.lightningkite.kiteui.views.l2.TableColumn
 import com.lightningkite.kiteui.views.l2.tableWindowed
@@ -28,7 +29,8 @@ class TableWindowedTest {
         lateinit var container: RowOrCol
         root(Theme(id = "unitTest")) {
             container = sizeConstraints(width = width.px, height = 300.px).col {
-                tableWindowed(Constant(rows), id = { it }, *columns, stackedBelow = 0.px, onLastVisible = onLastVisible)
+                // As documented, the table needs a bounded height: without `expanding` its list renders no rows.
+                expanding.tableWindowed(Constant(rows), id = { it }, *columns, stackedBelow = 0.px, onLastVisible = onLastVisible)
             }
         }
         return container.native.element as HTMLElement
@@ -62,8 +64,17 @@ class TableWindowedTest {
         val scroller = table.querySelector(".scroll-horizontal") as HTMLElement
         assertEquals(300, scroller.clientWidth)
         assertEquals(400, scroller.scrollWidth, "the content is as wide as the columns")
-        val cell = table.querySelectorAll("p").asList().map { it as HTMLElement }.first { it.textContent == "b0" }
+        val texts = table.querySelectorAll("p").asList().map { it as HTMLElement }
+        val cell = texts.first { it.textContent == "b0" }
         assertTrue(cell.getBoundingClientRect().right > table.getBoundingClientRect().right, "the second column is off to the side, not squeezed")
+
+        val header = texts.first { it.textContent == "B" }
+        val headerLeft = header.getBoundingClientRect().left
+        val cellLeft = cell.getBoundingClientRect().left
+        scroller.scrollLeft = 100.0
+        delay(100)
+        assertEquals(100.0, headerLeft - header.getBoundingClientRect().left, "the header scrolls with the rows")
+        assertEquals(100.0, cellLeft - cell.getBoundingClientRect().left, "the rows scroll")
     }
 
     @Test
