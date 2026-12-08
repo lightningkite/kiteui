@@ -36,7 +36,8 @@ public actual fun Element.openPopover(preferredDirection: PopoverPreferredDirect
  */
 internal class AnchoredPopover(private val source: Element, private val anchor: Element) {
     private var layer: PopoverLayer? = null
-    private var opened: Popover? = null
+    var opened: Popover? = null
+        private set
 
     fun open(direction: PopoverPreferredDirection, createMenu: Frame.() -> Unit) {
         if (layer != null) return
