@@ -366,7 +366,7 @@ public abstract class NativeContainerElementCommonCode internal constructor(cont
 
     // --- CHILDREN ---
 
-    private val internalChildren = ArrayList<Element>()
+    internal val internalChildren = ArrayList<Element>()
 
     /**
      * Read-only list of child elements.

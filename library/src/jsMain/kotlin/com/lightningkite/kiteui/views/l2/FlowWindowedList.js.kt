@@ -361,12 +361,11 @@ internal class FlowWindowedList(context: ElementContext) : NativeLinearLayoutEle
             if (cell.dom.contains(document.activeElement)) scroller.focus()
             if (cell === anchorCell) anchorCell = null
             // Out of the sequence, so the cells that stay never have to move around it.
-            scroller.appendChild(cell.dom)
+            moveChild(cell, children.lastIndex)
             spare.add(cell)
         }
 
         val newShown = ArrayList<Cell>(end - first)
-        var previous = topSpacer.native.element!!
         for (index in first until end) {
             val item = items[index]
             val renderer = rendererSet.renderer(item)
@@ -374,8 +373,8 @@ internal class FlowWindowedList(context: ElementContext) : NativeLinearLayoutEle
                 ?: spare.indexOfLast { it.renderer === renderer }.takeIf { it != -1 }?.let { spare.removeAt(it) }
                 ?: Cell(item)
             cell.show(index, item)
-            if (cell.dom.previousElementSibling !== previous) scroller.insertBefore(cell.dom, previous.nextSibling)
-            previous = cell.dom
+            // Right after the top spacer and the cells before it.
+            moveChild(cell, 1 + index - first)
             newShown.add(cell)
         }
         for (cell in spare) {
@@ -386,6 +385,14 @@ internal class FlowWindowedList(context: ElementContext) : NativeLinearLayoutEle
         shownMatchesItems = true
         _firstIndex.value = first
         _lastIndex.value = (end - 1).coerceAtLeast(0)
+    }
+
+    // KiteUI adds and removes children by index, so its list of them must stay in the DOM's order.
+    private fun moveChild(cell: Cell, to: Int) {
+        val from = children.indexOf(cell.view)
+        if (from == to) return
+        internalChildren.add(to, internalChildren.removeAt(from))
+        native.moveChild(from, to)
     }
 
     private fun recordShownExtents(gap: Double) {

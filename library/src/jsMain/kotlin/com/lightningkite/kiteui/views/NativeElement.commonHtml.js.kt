@@ -360,6 +360,14 @@ public actual class FutureElement actual constructor() {
         assertSizeMatch()
     }
 
+    public fun moveChild(from: Int, to: Int) {
+        assertSizeMatch()
+        val child = lastChildren.removeAt(from)
+        lastChildren.add(to, child)
+        this.element?.insertBefore(child.create(), lastChildren.getOrNull(to + 1)?.element)
+        assertSizeMatch()
+    }
+
     public actual fun clearChildren() {
         assertSizeMatch()
         lastChildren.clear()

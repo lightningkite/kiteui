@@ -121,6 +121,8 @@
   - `tableWindowed` is built on `windowedList`, so it renders only the rows near the screen. It takes an `id` for each
     item and calls `onLastVisible` as the last rendered row changes, for paging. It needs a bounded height. When every
     column has a fixed width and they don't fit, it scrolls sideways.
+  - On the web, `windowedList` keeps its children in KiteUI in the same order as on the page as it reuses cells, so it
+    no longer logs "WARNING: Child order inconsistency" hundreds of times as it loads and scrolls.
   - `tableWithSticky` pins its `stickyColumns` while the rest scroll sideways, and shows a footer row when a column has
     a `footer`.
   - `rowContainer = linkTo { ItemPage(it.id) }` makes each row a link; `rowTheme` themes a row by its item.
