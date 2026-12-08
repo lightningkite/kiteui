@@ -3,6 +3,7 @@
 package com.lightningkite.kiteui.views.l2
 
 import com.lightningkite.kiteui.ExperimentalKiteUi
+import com.lightningkite.kiteui.UnsafeModifier
 import com.lightningkite.kiteui.models.*
 import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.reactive.AppState
@@ -55,7 +56,7 @@ public data object TableRowSemantic : Semantic("table-row") {
 public data object TableCellSemantic : Semantic("table-cell")
 
 /**
- * Semantic for the footer row of [tableWithSticky], rounded on its bottom corners
+ * Semantic for a table's footer row, rounded on its bottom corners
  * */
 @ExperimentalKiteUi
 public data object TableFooterSemantic : Semantic("table-footer") {
@@ -78,24 +79,24 @@ private fun Theme.fixedCornerRadius(): Dimension = when (val base = cornerRadii)
 /**
  * One column of a [table].
  *
- * @param name The header text.  When the table is stacked on a narrow screen it also labels each cell; a column with an
- * empty name (a column of buttons, say) gets no label.
+ * [header], [footer] and [render] each draw into a cell the table sizes.  Content that doesn't place itself spans the
+ * cell's width and is centered vertically; a slot places its content with an alignment modifier, such as
+ * `atTop.text { }` or `atEnd.button { }`.
+ *
+ * @param name The header text when [header] is null.  When the table is stacked on a narrow screen it also labels each
+ * cell; a column with an empty name (a column of buttons, say) gets no label.
  * @param sizing How much of the row's width the column takes.
- * @param verticalAlign Where cell content sits vertically when the row is taller than it.
- * @param headerAlign Where the header and footer text sit horizontally.
- * @param header Rendered in the header cell instead of the plain [name], for controls like sorting or reordering.
- * @param footer Text under the column.  Only [tableWithSticky] shows footers.
- * @param render Renders one row's cell.
+ * @param header Replaces the plain name in the header cell, for controls like sorting or reordering.
+ * @param footer Drawn under the column.  When any column has one, the table shows a footer row.
+ * @param render Draws one row's cell.
  * */
 @ExperimentalKiteUi
 public class TableColumn<T>(
     public val name: ReactiveContext.() -> String,
     public val sizing: Sizing,
-    public val verticalAlign: Align = Align.Center,
-    public val headerAlign: Align = Align.Start,
-    public val header: (ElementWriter.CanAddTheme.() -> Unit)? = null,
-    public val footer: (ReactiveContext.() -> String)? = null,
-    public val render: ElementWriter.CanAddTheme.(Reactive<T>) -> Unit,
+    public val header: (ElementWriter.CanAddAlignment.() -> Unit)? = null,
+    public val footer: (ElementWriter.CanAddAlignment.() -> Unit)? = null,
+    public val render: ElementWriter.CanAddAlignment.(Reactive<T>) -> Unit,
 ) {
     /**
      * How wide a [TableColumn] is
@@ -109,32 +110,74 @@ public class TableColumn<T>(
     }
 
     public companion object {
-        /** A column showing the text [path] gives for each row, taking [weight] shares of the width. */
-        public fun <T> text(name: ReactiveContext.() -> String, weight: Float = 1f, path: ReactiveContext.(T) -> String): TableColumn<T> =
-            TableColumn(name = name, sizing = Sizing.Weight(weight), render = { row ->
+        /**
+         * A column showing the text [path] gives for each row, taking [weight] shares of the width.  Its header, cells
+         * and [footer] text are all aligned by [align], such as [Align.End] for numbers.
+         * */
+        public fun <T> text(
+            name: ReactiveContext.() -> String,
+            weight: Float = 1f,
+            align: Align = Align.Start,
+            footer: (ReactiveContext.() -> String)? = null,
+            path: ReactiveContext.(T) -> String,
+        ): TableColumn<T> = textColumn(name, Sizing.Weight(weight), align, footer, path)
+
+        /**
+         * A column showing the text [path] gives for each row, [dimension] wide.  Its header, cells and [footer] text
+         * are all aligned by [align], such as [Align.End] for numbers.
+         * */
+        public fun <T> text(
+            name: ReactiveContext.() -> String,
+            dimension: Dimension,
+            align: Align = Align.Start,
+            footer: (ReactiveContext.() -> String)? = null,
+            path: ReactiveContext.(T) -> String,
+        ): TableColumn<T> = textColumn(name, Sizing.Fixed(dimension), align, footer, path)
+
+        private fun <T> textColumn(
+            name: ReactiveContext.() -> String,
+            sizing: Sizing,
+            align: Align,
+            footer: (ReactiveContext.() -> String)?,
+            path: ReactiveContext.(T) -> String,
+        ): TableColumn<T> = TableColumn(
+            name = name,
+            sizing = sizing,
+            header = {
                 text {
+                    this.align = align
+                    wraps = false
+                    ellipsis = true
+                    ::content { name() }
+                }
+            },
+            footer = if (footer == null) null else {
+                {
+                    text {
+                        this.align = align
+                        wraps = false
+                        ellipsis = true
+                        ::content { footer() }
+                    }
+                }
+            },
+            render = { row ->
+                text {
+                    this.align = align
                     // Text still wraps; a word longer than the cell, like an email address, is cut off instead of
                     // spilling into the next cell.
                     ellipsis = true
                     ::content { path(row()) }
                 }
-            })
-
-        /** A column showing the text [path] gives for each row, [dimension] wide. */
-        public fun <T> text(name: ReactiveContext.() -> String, dimension: Dimension, path: ReactiveContext.(T) -> String): TableColumn<T> =
-            TableColumn(name = name, sizing = Sizing.Fixed(dimension), render = { row ->
-                text {
-                    ellipsis = true
-                    ::content { path(row()) }
-                }
-            })
+            },
+        )
 
         /** A column whose cells [render] draws, taking [weight] shares of the width. */
-        public fun <T> custom(name: ReactiveContext.() -> String, weight: Float = 1f, render: ElementWriter.CanAddTheme.(Reactive<T>) -> Unit): TableColumn<T> =
+        public fun <T> custom(name: ReactiveContext.() -> String, weight: Float = 1f, render: ElementWriter.CanAddAlignment.(Reactive<T>) -> Unit): TableColumn<T> =
             TableColumn(name = name, sizing = Sizing.Weight(weight), render = render)
 
         /** A column whose cells [render] draws, [dimension] wide. */
-        public fun <T> custom(name: ReactiveContext.() -> String, dimension: Dimension, render: ElementWriter.CanAddTheme.(Reactive<T>) -> Unit): TableColumn<T> =
+        public fun <T> custom(name: ReactiveContext.() -> String, dimension: Dimension, render: ElementWriter.CanAddAlignment.(Reactive<T>) -> Unit): TableColumn<T> =
             TableColumn(name = name, sizing = Sizing.Fixed(dimension), render = render)
     }
 }
@@ -165,6 +208,9 @@ public fun <T> linkTo(destination: (T) -> Page): TableRowContainer<T> = { row ->
  * Narrower than [stackedBelow], the header is hidden and each row becomes a column of label/value pairs.
  * Every row is rendered; for long lists use [tableWindowed].
  *
+ * When any column has a [TableColumn.footer], a footer row follows the rows; stacked, it lists each footer beside its
+ * column's name.
+ *
  * @param rowTheme An extra theme for a row, such as [DangerSemantic] for an overdue one.
  * @param emptyText Shown in place of the rows when [data] is empty.
  * @param rowContainer Wraps each row; see [linkTo].
@@ -182,6 +228,7 @@ public fun <T> ElementWriter.CanAddTheme.table(
         shownWhen { AppState.windowInfo().width > stackedBelow }.themed(TableHeaderSemantic).headerRow(columns)
         shownWhen { data().isEmpty() }.emptyRow(emptyText)
         colOf(data) { row -> stackingRow(row, columns, rowTheme, stackedBelow, rowContainer) }
+        stackingFooter(columns, stackedBelow)
     }
 }
 
@@ -203,7 +250,7 @@ public fun <T> ElementWriter.CanAddTheme.table(
  * height, such as [expanding].
  *
  * When every column is [TableColumn.Sizing.Fixed] and together they are wider than the table, the table scrolls
- * sideways instead of squeezing them.
+ * sideways instead of squeezing them.  Footers, when a column has one, stay below the scrolling rows.
  *
  * @param id Identifies each item, so a row follows its item when the list changes.
  * @param onLastVisible Called with the index of the last row rendered (on screen or just below it) whenever it changes; raise a query's limit here
@@ -232,6 +279,7 @@ public fun <T> ElementWriter.CanAddTheme.tableWindowed(
                 children(data, id) { row -> stackingRow(row, columns, rowTheme, stackedBelow, rowContainer) }
                 reactive { onLastVisible(lastIndex()) }
             }
+            stackingFooter(columns, stackedBelow)
         }
     }
 }
@@ -281,24 +329,11 @@ public fun <T> ElementWriter.CanAddTheme.tableWithSticky(
                         gap = 0.px
                         reactive {
                             clearChildren()
-                            for (column in halfColumns()) column.render(cell(column, stackedBelow = null), row)
+                            for (column in halfColumns()) column.render(cell(column, stackedBelow = null).slot(), row)
                         }
                     }
             }
-            shownWhen { hasFooter() }.themed(TableFooterSemantic).themed(corners).unpadded.row {
-                gap = 0.px
-                reactive {
-                    clearChildren()
-                    for (column in halfColumns()) {
-                        cell(column, stackedBelow = null).text {
-                            align = column.headerAlign
-                            wraps = false
-                            ellipsis = true
-                            ::content { column.footer?.invoke(this) ?: "" }
-                        }
-                    }
-                }
-            }
+            shownWhen { hasFooter() }.themed(TableFooterSemantic).themed(corners).footerRow(halfColumns)
         }
 
         half(stickyColumns, stickyHalfCorners)
@@ -325,7 +360,7 @@ private val scrollingHalfCorners: ThemeDerivation = ThemeDerivation { theme ->
 // Cells sit edge to edge, spaced only by their own padding, so a row of fixed columns is exactly as wide as the sum of
 // their widths.  Stacked (narrower than [stackedBelow]), a cell spans the row instead, or its label would crowd out its
 // value.
-private fun ElementWriter.CanAddAlignment.cell(column: TableColumn<*>, stackedBelow: Dimension?): ElementWriter.CanAddTheme {
+private fun ElementWriter.CanAddAlignment.cell(column: TableColumn<*>, stackedBelow: Dimension?): Frame {
     val sized = when (val sizing = column.sizing) {
         is TableColumn.Sizing.Weight -> weight(sizing.weight)
         is TableColumn.Sizing.Fixed -> dynamicSizeConstraints {
@@ -333,8 +368,13 @@ private fun ElementWriter.CanAddAlignment.cell(column: TableColumn<*>, stackedBe
             SizeConstraints(width = if (stacked) null else sizing.width)
         }
     }
-    return sized.themed(TableCellSemantic).unpadded.frame {}.align(Align.Stretch, column.verticalAlign).padded
+    return sized.themed(TableCellSemantic).padded.frame {}
 }
+
+// What a column's slot writes into.  Content that doesn't place itself spans the width and is centered vertically; a
+// slot's own alignment is applied after this one and replaces it, which the modifier order has no other way to allow.
+@OptIn(UnsafeModifier::class)
+private fun Frame.slot(): ElementWriter.CanAddAlignment = align(Align.Stretch, Align.Center).withUnsafeModifiers()
 
 private fun <T> ElementWriter.CanAddTheme.headerRow(columns: Reactive<List<TableColumn<T>>>) = unpadded.row {
     gap = 0.px
@@ -342,15 +382,47 @@ private fun <T> ElementWriter.CanAddTheme.headerRow(columns: Reactive<List<Table
         clearChildren()
         for (column in columns()) {
             val header = column.header
-            if (header != null) cell(column, stackedBelow = null).header()
-            else cell(column, stackedBelow = null).text {
-                align = column.headerAlign
+            if (header != null) cell(column, stackedBelow = null).slot().header()
+            else cell(column, stackedBelow = null).slot().text {
                 wraps = false
                 ellipsis = true
                 ::content { column.name(this) }
             }
         }
     }
+}
+
+private fun <T> ElementWriter.CanAddTheme.footerRow(columns: Reactive<List<TableColumn<T>>>) = unpadded.row {
+    gap = 0.px
+    reactive {
+        clearChildren()
+        for (column in columns()) {
+            val footer = column.footer
+            if (footer != null) cell(column, stackedBelow = null).slot().footer()
+            // Text rather than nothing, so one half of a tableWithSticky whose columns have no footers is as tall as
+            // the other.
+            else cell(column, stackedBelow = null).slot().text("")
+        }
+    }
+}
+
+// Wide, a footer row under the columns; stacked, like a stacked row but listing only the columns that have a footer.
+private fun <T> ElementWriter.CanAddShownWhen.stackingFooter(columns: Reactive<List<TableColumn<T>>>, stackedBelow: Dimension) {
+    shownWhen { AppState.windowInfo().width > stackedBelow && columns().any { it.footer != null } }
+        .themed(TableFooterSemantic).footerRow(columns)
+    shownWhen { AppState.windowInfo().width <= stackedBelow && columns().any { it.footer != null } }
+        .themed(TableFooterSemantic).col {
+            reactive {
+                clearChildren()
+                for (column in columns()) {
+                    val footer = column.footer ?: continue
+                    row {
+                        shownWhen { column.name(this).isNotEmpty() }.sizeConstraints(width = 8.rem).subtext { ::content { column.name(this) } }
+                        expanding.frame {}.slot().footer()
+                    }
+                }
+            }
+        }
 }
 
 private fun ElementWriter.CanAddTheme.emptyRow(emptyText: ReactiveContext.() -> String) = themed(TableRowSemantic).text {
@@ -373,7 +445,7 @@ private fun <T> ElementWriter.CanAddTheme.stackingRow(
                 // rowCollapsingToColumn switches by CSS max-width, so this tests `<=` to switch with it.
                 shownWhen { AppState.windowInfo().width <= stackedBelow && column.name(this).isNotEmpty() }
                     .sizeConstraints(width = 8.rem).subtext { ::content { column.name(this) } }
-                column.render(expanding, row)
+                column.render(expanding.frame {}.slot(), row)
             }
         }
     }

@@ -35,9 +35,12 @@ object TablePage : Page {
             h2 { content = "table" }
             table(
                 Constant(employees.take(4)),
-                TableColumn.text({ "Name" }) { it.name },
+                TableColumn.text({ "Name" }, footer = { "Total" }) { it.name },
                 TableColumn.text({ "Email" }, weight = 1.5f) { it.email },
                 TableColumn.text({ "Role" }, 8.rem) { it.role },
+                TableColumn.text({ "Hours" }, 6.rem, align = Align.End, footer = { employees.take(4).sumOf { it.hours.sum() }.toString() }) {
+                    it.hours.sum().toString()
+                },
                 TableColumn.custom({ "" }, 6.rem) {
                     button {
                         text("Edit")
@@ -51,28 +54,23 @@ object TablePage : Page {
             sizeConstraints(height = 20.rem).tableWindowed(
                 Constant(employees),
                 id = { it.id },
-                TableColumn.text({ "Name" }, 14.rem) { it.name },
+                TableColumn.text({ "Name" }, 14.rem, footer = { "Total" }) { it.name },
                 TableColumn.text({ "Email" }, 20.rem) { it.email },
                 TableColumn.text({ "Role" }, 14.rem) { it.role },
-                TableColumn.text({ "Id" }, 14.rem) { it.id.toString() },
-                TableColumn.text({ "Weekly hours" }, 14.rem) { it.hours.sum().toString() },
+                TableColumn.text({ "Id" }, 14.rem, align = Align.End) { it.id.toString() },
+                TableColumn.text({ "Weekly hours" }, 14.rem, align = Align.End, footer = { employees.sumOf { it.hours.sum() }.toString() }) {
+                    it.hours.sum().toString()
+                },
             )
 
             h2 { content = "tableWithSticky" }
             tableWithSticky(
                 Constant(employees.take(4)),
-                stickyColumns = Constant(listOf(
-                    TableColumn({ "Name" }, TableColumn.Sizing.Fixed(12.rem), footer = { "Total" }) { row ->
-                        text { ::content { row().name } }
-                    }
-                )),
+                stickyColumns = Constant(listOf(TableColumn.text({ "Name" }, 12.rem, footer = { "Total" }) { it.name })),
                 columns = Constant(days.mapIndexed { day, label ->
-                    TableColumn<Employee>(
-                        { label },
-                        TableColumn.Sizing.Fixed(6.rem),
-                        headerAlign = Align.End,
-                        footer = { employees.take(4).sumOf { it.hours[day] }.toString() },
-                    ) { row -> text { align = Align.End; ::content { row().hours[day].toString() } } }
+                    TableColumn.text<Employee>({ label }, 6.rem, align = Align.End, footer = { employees.take(4).sumOf { it.hours[day] }.toString() }) {
+                        it.hours[day].toString()
+                    }
                 }),
                 rowHeight = 3.rem,
             )

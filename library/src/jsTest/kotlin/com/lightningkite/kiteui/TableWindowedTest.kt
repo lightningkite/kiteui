@@ -2,11 +2,15 @@
 
 package com.lightningkite.kiteui
 
+import com.lightningkite.kiteui.models.Align
 import com.lightningkite.kiteui.models.Theme
 import com.lightningkite.kiteui.models.px
+import com.lightningkite.kiteui.views.atTop
 import com.lightningkite.kiteui.views.direct.RowOrCol
 import com.lightningkite.kiteui.views.direct.col
+import com.lightningkite.kiteui.views.direct.text
 import com.lightningkite.kiteui.views.expanding
+import kotlinx.browser.window
 import com.lightningkite.kiteui.views.direct.sizeConstraints
 import com.lightningkite.kiteui.views.l2.TableColumn
 import com.lightningkite.kiteui.views.l2.tableWindowed
@@ -75,6 +79,53 @@ class TableWindowedTest {
         delay(100)
         assertEquals(100.0, headerLeft - header.getBoundingClientRect().left, "the header scrolls with the rows")
         assertEquals(100.0, cellLeft - cell.getBoundingClientRect().left, "the rows scroll")
+    }
+
+    @Test
+    fun slotsPlaceTheirContentInATallerRow() = GlobalScope.promise {
+        val table = mount(
+            400,
+            TableColumn.text({ "Tall" }, 100.px) { "many words to wrap onto several lines $it" },
+            TableColumn.custom({ "Plain" }, 100.px) { text("plain") },
+            TableColumn.custom({ "Top" }, 100.px) { atTop.text("top") },
+        )
+        delay(500)
+        fun rectOf(text: String) = table.querySelectorAll("p").asList().map { it as HTMLElement }.first { it.textContent == text }.getBoundingClientRect()
+        val tall = rectOf("many words to wrap onto several lines 0")
+        val plain = rectOf("plain")
+        val top = rectOf("top")
+        assertTrue(tall.height > 2 * plain.height, "the first column makes the row taller: $tall")
+        assertEquals(tall.top, top.top, "a slot can place its content at the top")
+        val middle = (tall.top + tall.bottom) / 2
+        assertTrue(kotlin.math.abs((plain.top + plain.bottom) / 2 - middle) < 1, "content that doesn't place itself is centered")
+    }
+
+    @Test
+    fun alignEndAlignsHeaderCellsAndFooter() = GlobalScope.promise {
+        val table = mount(400, TableColumn.text({ "Hours" }, 200.px, align = Align.End, footer = { "Total" }) { "$it" })
+        delay(500)
+        val texts = table.querySelectorAll("p").asList().map { it as HTMLElement }
+        for (text in listOf("Hours", "0", "Total")) {
+            val element = texts.first { it.textContent.equals(text, ignoreCase = true) }
+            assertEquals("end", window.getComputedStyle(element).textAlign, text)
+        }
+    }
+
+    @Test
+    fun footerSitsBelowTheRowsUnderItsColumn() = GlobalScope.promise {
+        val table = mount(
+            400,
+            TableColumn.text({ "A" }, 150.px) { "a$it" },
+            TableColumn.text({ "B" }, 150.px, footer = { "Total" }) { "b$it" },
+        )
+        delay(500)
+        val texts = table.querySelectorAll("p").asList().map { it as HTMLElement }
+        val footer = texts.first { it.textContent.equals("Total", ignoreCase = true) }.getBoundingClientRect()
+        val header = texts.first { it.textContent == "B" }.getBoundingClientRect()
+        val list = (table.querySelector("[role=list]") as HTMLElement).getBoundingClientRect()
+        assertEquals(header.left, footer.left, "the footer lines up with its column")
+        assertTrue(footer.top >= list.bottom, "the footer is below the scrolling rows")
+        assertTrue(footer.bottom <= table.getBoundingClientRect().bottom, "and still inside the table")
     }
 
     @Test

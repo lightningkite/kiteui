@@ -117,14 +117,22 @@
   `TableColumn`, `TableRowContainer`, `linkTo` and the table semantics). Each takes the data and a list of
   `TableColumn`s (`TableColumn.text` or `TableColumn.custom`, sized by weight or fixed width); the columns may be a
   `Reactive` list, so they can be added, removed or reordered.
-  - Below `stackedBelow` (40rem), `table` and `tableWindowed` hide the header and show each row as label/value pairs.
+  - A `TableColumn` has a `name` and three view slots, `header`, `footer` and `render` (the cell, given the row), each
+    an `ElementWriter.CanAddAlignment` lambda drawing into a cell the table sizes. Content that doesn't place itself
+    spans the cell and is centered vertically; a slot places it with an alignment modifier, such as `atTop.text { }`.
+    Without a `header`, the header shows the `name`.
+  - `TableColumn.text(name, weight or dimension, align, footer) { row -> text }` shows text in the header, the cells
+    and, when `footer` is given, the footer, all aligned by `align` (`Align.End` for numbers).
+  - When any column has a footer, every kind of table shows a footer row, with an empty cell under a column without
+    one.
+  - Below `stackedBelow` (40rem), `table` and `tableWindowed` hide the header and show each row as label/value pairs;
+    the footers follow the rows the same way, listing only the columns that have one.
   - `tableWindowed` is built on `windowedList`, so it renders only the rows near the screen. It takes an `id` for each
     item and calls `onLastVisible` as the last rendered row changes, for paging. It needs a bounded height. When every
     column has a fixed width and they don't fit, it scrolls sideways.
   - On the web, `windowedList` keeps its children in KiteUI in the same order as on the page as it reuses cells, so it
     no longer logs "WARNING: Child order inconsistency" hundreds of times as it loads and scrolls.
-  - `tableWithSticky` pins its `stickyColumns` while the rest scroll sideways, and shows a footer row when a column has
-    a `footer`.
+  - `tableWithSticky` pins its `stickyColumns` while the rest scroll sideways.
   - `rowContainer = linkTo { ItemPage(it.id) }` makes each row a link; `rowTheme` themes a row by its item.
   - Styled by `TableSemantic`, `TableHeaderSemantic`, `TableRowSemantic`, `TableCellSemantic` and
     `TableFooterSemantic`, which derive from the theme by default.
