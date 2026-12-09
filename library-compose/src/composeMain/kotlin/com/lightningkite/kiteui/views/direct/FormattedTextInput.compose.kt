@@ -64,7 +64,7 @@ public actual class FormattedTextInput actual constructor(context: ElementContex
         val theme = currentTheme.theme
         val color = theme.foreground.closestColor()
         val hints = keyboardHints
-        val style = theme.font.toTextStyle(color.toCompose(), align ?: theme.font.align)
+        val style = theme.font.toTextStyle(color.toCompose(), align ?: theme.font.align).forSingleLineField()
         BasicTextField(
             value = fieldValue,
             onValueChange = {

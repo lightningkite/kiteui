@@ -19,6 +19,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.TextUnit
 import com.lightningkite.kiteui.models.*
 import com.lightningkite.kiteui.views.AiDriver
 import com.lightningkite.kiteui.views.ElementContext
@@ -58,7 +60,7 @@ public actual class TextInput actual constructor(context: ElementContext) : Nati
         val theme = currentTheme.theme
         val color = theme.foreground.closestColor()
         val hints = keyboardHints
-        val style = theme.font.toTextStyle(color.toCompose(), align ?: theme.font.align)
+        val style = theme.font.toTextStyle(color.toCompose(), align ?: theme.font.align).forSingleLineField()
         BasicTextField(
             value = field,
             onValueChange = {
@@ -94,10 +96,16 @@ internal fun SingleLineDecoration(font: FontAndStyle, content: @Composable () ->
     Box(contentAlignment = Alignment.CenterStart) {
         // Compose sizes a single-line field to its line as Skia reports it: for some fonts and sizes a pixel short of
         // the line-height the text is laid out in, and while it's empty, the font's own line height, which can be a
-        // few pixels more.  The text keeps its place at the top.
-        Box(Modifier.fillMaxWidth().height((font.size * font.lineSpacingMultiplier.toFloat()).toDp())) { content() }
+        // few pixels more.  The text is centered in it, as in an <input>.
+        Box(Modifier.fillMaxWidth().height((font.size * font.lineSpacingMultiplier.toFloat()).toDp()), contentAlignment = Alignment.CenterStart) { content() }
     }
 }
+
+/** Returns this style for a field in [SingleLineDecoration], which gives the field its line height. */
+internal fun TextStyle.forSingleLineField(): TextStyle =
+    // Claude: a BasicTextField with a line height and Trim.None clips to a box shorter than the line, cutting off
+    // the bottom of descenders, whatever height the field is given.
+    copy(lineHeight = TextUnit.Unspecified)
 
 internal val KeyboardHints.isPassword: Boolean
     get() = autocomplete == AutoComplete.Password || autocomplete == AutoComplete.NewPassword
