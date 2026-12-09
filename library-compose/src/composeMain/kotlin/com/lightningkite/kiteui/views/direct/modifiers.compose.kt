@@ -105,15 +105,17 @@ public actual fun ElementWriter.hintPopover(
     reactive {
         waiting?.cancel()
         if (!underlyingNativeElement.hovered()) return@reactive
-        waiting = launch {
-            kotlinx.coroutines.delay(delay)
-            val open = context.currentPopover
-            if (open != null && open !== lastHint) return@launch
-            popover.open(preferredDirection) {
-                animateIn(ScreenTransition.Fade)
-                setup()
+        waiting = withoutLoadingAnimations {
+            launch {
+                kotlinx.coroutines.delay(delay)
+                val open = context.currentPopover
+                if (open != null && open !== lastHint) return@launch
+                popover.open(preferredDirection) {
+                    animateIn(ScreenTransition.Fade)
+                    setup()
+                }
+                lastHint = popover.opened
             }
-            lastHint = popover.opened
         }
     }
 }

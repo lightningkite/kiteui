@@ -30,9 +30,11 @@ public actual fun ElementWriter.hintPopover(
     }
     var waiting: Job? = null
     native.addEventListener("mouseenter") {
-        waiting = launch {
-            kotlinx.coroutines.delay(delay)
-            floating.open()
+        waiting = withoutLoadingAnimations {
+            launch {
+                kotlinx.coroutines.delay(delay)
+                floating.open()
+            }
         }
     }
     native.addEventListener("mouseleave") {
