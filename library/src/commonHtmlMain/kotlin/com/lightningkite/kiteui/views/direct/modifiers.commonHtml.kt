@@ -12,9 +12,13 @@ import com.lightningkite.kiteui.reactive.Action
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.beforeSetup
 import com.lightningkite.reactive.context.*
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.time.Duration
 
 public actual fun ElementWriter.hintPopover(
     preferredDirection: PopoverPreferredDirection,
+    delay: Duration,
     setup: ViewWriter.() -> Unit
 ): ElementWriter = beforeSetup {
     val floating = FloatingInfoHolder(this)
@@ -24,16 +28,22 @@ public actual fun ElementWriter.hintPopover(
     native.addEventListener("contextmenu") {
         floating.open()
     }
+    var waiting: Job? = null
     native.addEventListener("mouseenter") {
-        floating.open()
+        waiting = launch {
+            kotlinx.coroutines.delay(delay)
+            floating.open()
+        }
     }
     native.addEventListener("mouseleave") {
+        waiting?.cancel()
         floating.close()
     }
 }
 
+// Claude: not themed(PopoverSemantic), as FloatingInfoHolder's frame already is; a second one draws a border inside it.
 public actual fun ElementWriter.textPopover(message: String): ElementWriter = hintPopover {
-    themed(PopoverSemantic).text(message)
+    text(message)
 }
 
 public actual fun ElementWriter.CanAddWeight.weight(amount: Float): ElementWriter.CanAddListElementModifier {
