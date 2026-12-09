@@ -41,7 +41,6 @@ public actual fun ElementWriter.hintPopover(
     }
 }
 
-// Claude: not themed(PopoverSemantic), as FloatingInfoHolder's frame already is; a second one draws a border inside it.
 public actual fun ElementWriter.textPopover(message: String): ElementWriter = hintPopover {
     text(message)
 }

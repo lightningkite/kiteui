@@ -105,7 +105,6 @@ public actual fun ElementWriter.hintPopover(
     reactive {
         waiting?.cancel()
         if (!underlyingNativeElement.hovered()) return@reactive
-        // Waits as a native tooltip does, so passing over an element doesn't flash its hint.
         waiting = launch {
             kotlinx.coroutines.delay(delay)
             val open = context.currentPopover
@@ -119,7 +118,6 @@ public actual fun ElementWriter.hintPopover(
     }
 }
 
-// Claude: not themed(PopoverSemantic), as the popover already is; a second one draws a border inside it.
 public actual fun ElementWriter.textPopover(message: String): ElementWriter = hintPopover {
     text(message)
 }

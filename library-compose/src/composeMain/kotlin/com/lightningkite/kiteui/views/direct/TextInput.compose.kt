@@ -103,7 +103,7 @@ internal fun SingleLineDecoration(font: FontAndStyle, content: @Composable () ->
 
 /** Returns this style for a field in [SingleLineDecoration], which gives the field its line height. */
 internal fun TextStyle.forSingleLineField(): TextStyle =
-    // Claude: a BasicTextField with a line height and Trim.None clips to a box shorter than the line, cutting off
+    // A BasicTextField with a line height and Trim.None clips to a box shorter than the line, cutting off
     // the bottom of descenders, whatever height the field is given.
     copy(lineHeight = TextUnit.Unspecified)
 

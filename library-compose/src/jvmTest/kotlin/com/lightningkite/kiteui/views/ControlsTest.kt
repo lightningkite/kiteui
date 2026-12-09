@@ -412,7 +412,6 @@ class ControlsTest {
         }
         onNodeWithText("A helpful hint").assertDoesNotExist()
         onNodeWithText("Hover for a hint").performMouseInput { moveTo(center) }
-        // Claude: a hint waits a moment before showing, as a native tooltip does.
         waitUntilExactlyOneExists(hasText("A helpful hint"), timeoutMillis = 3_000)
         saveScreenshot(root, "hint")
         onNodeWithText("Elsewhere").performMouseInput { moveTo(center) }
