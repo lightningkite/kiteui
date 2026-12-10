@@ -28,7 +28,13 @@ import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.SocketException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import kotlinx.io.readByteArray
 
 /**
@@ -54,6 +60,8 @@ public fun Application.echoModule(cors: Boolean) {
         // A cross-origin page can only read the headers it is told it may; the tests assert on these.
         exposeHeader(HttpHeaders.RetryAfter)
         exposeHeader(ECHO_METHOD_HEADER)
+        // With this set, Ktor answers with the request's own origin instead of `*`, which a browser requires before it lets a credentialed response through.
+        allowCredentials = true
     }
     routing {
         get("/hello") { call.respondText(HELLO_BODY) }
@@ -68,13 +76,29 @@ public fun Application.echoModule(cors: Boolean) {
         }
 
         // One "name: value" per line, sorted, so a test can assert the headers it asked for arrived.
-        get("/headers") {
+        // Also served inside the scoped cookie's Path, so a test can see which requests carry it.
+        for (path in listOf("/headers", "$SCOPED_COOKIE_PATH/headers")) get(path) {
             call.respondText(
                 call.request.headers.entries()
                     .flatMap { entry -> entry.value.map { "${entry.key.lowercase()}: $it" } }
                     .sorted()
                     .joinToString("\n")
             )
+        }
+
+        get("/cookie/set") {
+            call.response.header(HttpHeaders.SetCookie, "$TEST_COOKIE; Path=/")
+            call.respondText("set")
+        }
+
+        // Shaped like a refresh token: outlives the app (Max-Age), goes only under its Path, hidden from page script.
+        get("$SCOPED_COOKIE_PATH/set") {
+            call.response.header(HttpHeaders.SetCookie, "$SCOPED_COOKIE; Path=$SCOPED_COOKIE_PATH; Max-Age=3600; HttpOnly")
+            call.respondText("set")
+        }
+        get("$SCOPED_COOKIE_PATH/clear") {
+            call.response.header(HttpHeaders.SetCookie, "${SCOPED_COOKIE.substringBefore('=')}=; Path=$SCOPED_COOKIE_PATH; Max-Age=0")
+            call.respondText("cleared")
         }
 
         // The status codes ConnectivityGate treats specially (429, 502, 503) plus ordinary failures.
@@ -113,6 +137,10 @@ public fun Application.echoModule(cors: Boolean) {
             close(CloseReason(code, call.request.queryParameters["reason"] ?: ""))
         }
 
+        get("/stalled/{id}") {
+            call.respondText(stalledConnections[call.parameters["id"]!!] ?: STALL_UNSEEN)
+        }
+
         // Announces which connection this is, then hangs up on request. Between them a client can
         // tell an established connection from a re-established one, which is what a reconnect is.
         webSocket("/ws/session") {
@@ -134,11 +162,50 @@ public const val ECHO_METHOD_HEADER: String = "X-Echo-Method"
 public const val RETRY_AFTER_SECONDS: Int = 7
 public const val SESSION_PREFIX: String = "session "
 public const val DROP_COMMAND: String = "drop"
+public const val TEST_COOKIE: String = "kiteui-test=present"
+public const val SCOPED_COOKIE: String = "kiteui-scoped=present"
+public const val SCOPED_COOKIE_PATH: String = "/cookie/scoped"
 
 /** Content a test can predict byte for byte without the server and the test sharing a buffer. */
 public fun deterministicBytes(count: Int): ByteArray = ByteArray(count) { (it % 251).toByte() }
 
 private val sessions = AtomicInteger(0)
+
+public const val STALL_UNSEEN: String = "unseen"
+public const val STALL_CONNECTING: String = "connecting"
+public const val STALL_ABANDONED: String = "abandoned"
+
+/** By the id in each request's path, whether the client is still waiting; served at `/stalled/{id}`. */
+private val stalledConnections = ConcurrentHashMap<String, String>()
+
+/**
+ * Accepts connections on [port] and never answers them, so a client's WebSocket stays in its opening
+ * handshake. Records when the client hangs up, which is how a test sees that a connect was abandoned
+ * rather than left running.
+ */
+public fun startStallServer(port: Int): ServerSocket {
+    val server = ServerSocket(port, 50, InetAddress.getByName(LOOPBACK))
+    thread(isDaemon = true) {
+        while (!server.isClosed) {
+            val connection = try { server.accept() } catch (e: SocketException) { break }
+            thread(isDaemon = true) {
+                connection.use {
+                    val reader = it.getInputStream().bufferedReader()
+                    // "GET /{id} HTTP/1.1"
+                    val id = reader.readLine().split(" ")[1].removePrefix("/")
+                    stalledConnections[id] = STALL_CONNECTING
+                    try {
+                        while (reader.read() != -1) {}
+                    } catch (e: IOException) {
+                        // A reset is as much a hang-up as an orderly close.
+                    }
+                    stalledConnections[id] = STALL_ABANDONED
+                }
+            }
+        }
+    }
+    return server
+}
 
 /** Starts the server on [port]; the caller stops the returned engine. */
 public fun startEchoServer(port: Int, cors: Boolean): EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration> =

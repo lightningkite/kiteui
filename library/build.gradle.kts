@@ -45,6 +45,10 @@ kotlin {
             // defaults is scoped to unit tests; instrumented and Robolectric tests are unaffected.
             isReturnDefaultValues = true
         }
+        // For what a host test can't reach: the Android Keystore, and the real client over a real socket.
+        withDeviceTest {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_1_8)
         }
@@ -115,11 +119,20 @@ kotlin {
                 api(libs.exifinterface)
             }
         }
+        getByName("androidDeviceTest") {
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(libs.junit)
+                implementation(libs.androidx.test.runner)
+                implementation(libs.androidx.test.monitor)
+            }
+        }
         val androidHostTest = getByName("androidHostTest") {
             dependencies {
                 implementation(libs.junit)
                 implementation(libs.robolectric)
                 implementation(libs.roborazzi)
+                implementation(libs.ktor.client.mock.jvm)
                 implementation(project(":test-utilities"))
             }
         }
@@ -153,9 +166,30 @@ kotlin {
             }
         }
 
+        // What the targets that reach the network through Ktor's OkHttp engine share.
+        val okHttpMain = create("okHttpMain") {
+            dependsOn(commonMain)
+            dependencies {
+                implementation(libs.ktor.client.okhttp)
+            }
+        }
+        commonJvmMain.dependsOn(okHttpMain)
+        androidMain.dependsOn(okHttpMain)
+
         val commonHtmlMain = create("commonHtmlMain") {
             dependsOn(commonMain)
         }
+
+        // Apps on a device: they have a secure store and keep cookies themselves. Neither applies to a browser, which
+        // keeps its own cookies, nor to server-side rendering, which serves many users from one process.
+        val mobileMain = create("mobileMain") {
+            dependsOn(commonMain)
+            dependencies {
+                implementation(libs.ktor.client.core)
+            }
+        }
+        androidMain.dependsOn(mobileMain)
+        matching { it.name == "iosMain" }.configureEach { dependsOn(mobileMain) }
         val jsMain = getByName("jsMain") {
             dependsOn(commonHtmlMain)
         }
@@ -295,13 +329,15 @@ val generateTestServerPort = tasks.register("generateTestServerPort") {
     }
 }
 kotlin.sourceSets.named("commonTest") { kotlin.srcDir(generateTestServerPort) }
+kotlin.sourceSets.named("androidDeviceTest") { kotlin.srcDir(generateTestServerPort) }
 
 val echoServer = gradle.sharedServices.registerIfAbsent("kiteuiEchoServer", EchoServerService::class) {
     parameters.classpath.from(echoServerClasspath)
     parameters.port.set(testServerPort)
 }
 
-tasks.withType<AbstractTestTask>().configureEach {
+// The device tests are not an AbstractTestTask, but reach the same server, through the emulator's alias for the host.
+tasks.matching { it is AbstractTestTask || it.name == "connectedAndroidDeviceTest" }.configureEach {
     dependsOn(echoServerClasspath)
     usesService(echoServer)
     doFirst { echoServer.get().ensureRunning() }

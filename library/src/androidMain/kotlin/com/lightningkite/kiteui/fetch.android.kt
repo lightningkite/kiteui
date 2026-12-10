@@ -26,6 +26,7 @@ import javax.net.ssl.SSLException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
@@ -50,6 +51,7 @@ internal actual object PlatformHttpFetcher : HttpFetcher {
         body: RequestBody?,
         onUploadProgress: ProgressCallback?,
         onDownloadProgress: ProgressCallback?,
+        webIncludeCredentials: Boolean,
     ): RequestResponse {
         /**
          * There is currently a bug in android fetch where after a sleep or lock state it will
@@ -66,7 +68,7 @@ internal actual object PlatformHttpFetcher : HttpFetcher {
             try {
                 attempt++
                 fetchLog.log("-> $method $url")
-                val response = client.request(url) {
+                val response = ioThenMain { client.request(url) {
                     this.method = when (method) {
                         HttpMethod.GET -> io.ktor.http.HttpMethod.Get
                         HttpMethod.POST -> io.ktor.http.HttpMethod.Post
@@ -107,15 +109,15 @@ internal actual object PlatformHttpFetcher : HttpFetcher {
                     }
                     onUploadProgress?.let {
                         onUpload { a, b ->
-                            it(a, b ?: -1L)
+                            withContext(Dispatchers.Main) { it(a, b ?: -1L) }
                         }
                     }
                     onDownloadProgress?.let {
                         onDownload { a, b ->
-                            it(a, b ?: -1L)
+                            withContext(Dispatchers.Main) { it(a, b ?: -1L) }
                         }
                     }
-                }
+                } }
                 fetchLog.log("<- $method $url ${response.status}")
                 return RequestResponse(response)
             } catch (e: CancellationException) {
@@ -183,10 +185,9 @@ public actual class HttpHeaders internal constructor(public val map: MutableMap<
 public actual class RequestResponse(public val wraps: HttpResponse) {
     public actual val status: Short get() = wraps.status.value.toShort()
     public actual val ok: Boolean get() = wraps.status.isSuccess()
-    public actual suspend fun text(): String {
+    public actual suspend fun text(): String = ioThenMain {
         try {
-            val result = wraps.bodyAsText()
-            return result
+            wraps.bodyAsText()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -194,11 +195,10 @@ public actual class RequestResponse(public val wraps: HttpResponse) {
         }
     }
 
-    public actual suspend fun blob(): Blob {
+    public actual suspend fun blob(): Blob = ioThenMain {
         try {
-            val result = wraps.body<ByteArray>()
+            wraps.body<ByteArray>()
                 .let { Blob(it, wraps.contentType()?.toString() ?: "application/octet-stream") }
-            return result
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -253,9 +253,21 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
         onBinaryMessage.add { assertMainThread() }
     }
 
+    // Main thread only, like the callbacks.
+    private var opened = false
+    private var closeReported = false
+
+    private fun reportClose(code: Short) {
+        if (closeReported) return
+        closeReported = true
+        onClose.forEach { it(code) }
+    }
+
+    private val connection: Job
+
     init {
         @Suppress("OPT_IN_USAGE")
-        AppScope.launch(Dispatchers.IO) {
+        connection = AppScope.launch(Dispatchers.IO) {
             try {
                 // Retry on UnknownHostException, same Android DNS bug as HTTP fetch
                 // https://github.com/square/okhttp/issues/8200
@@ -267,6 +279,7 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
                         client.webSocket(url) {
                             attempt = 0 // Reset on successful connection
                             withContext(Dispatchers.Main) {
+                                opened = true
                                 onOpen.forEach { it() }
                             }
                             launch {
@@ -317,7 +330,7 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
                             // Null only when the connection ended without a handshake at all.
                             val code = closeReason.await()?.code ?: 0
                             withContext(Dispatchers.Main) {
-                                onClose.forEach { it(code) }
+                                reportClose(code)
                             }
                         }
                         break // Normal exit from webSocket block, don't retry
@@ -336,7 +349,7 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
             } catch(e: Exception) {
                 fetchLog.log("WebSocket connection failed: ${e::class.simpleName}: ${e.message}")
                 withContext(Dispatchers.Main) {
-                    onClose.forEach { it(0) }
+                    reportClose(0)
                 }
             }
         }
@@ -344,7 +357,14 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
 
     override fun close(code: Short, reason: String) {
         stayOn = false
-        closeReason.trySend(CloseReason(code, reason))
+        if (opened) {
+            closeReason.trySend(CloseReason(code, reason))
+        } else {
+            // As a browser does for close() while CONNECTING: abandon the handshake and report an
+            // abnormal close now, rather than let the attempt run on and report its own end later.
+            connection.cancel()
+            AppScope.launch(Dispatchers.Main) { reportClose(1006) }
+        }
     }
 
     override fun send(data: String) {

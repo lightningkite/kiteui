@@ -6,10 +6,14 @@ import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.reactive.context.*
 import com.lightningkite.reactive.core.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.lang.ref.WeakReference
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class LeakTest {
@@ -46,6 +50,26 @@ class LeakTest {
         }
         val leaked = removed.mapNotNull { it.get() }
         throw AssertionError("${leaked.size} of ${removed.size} swapped-out elements are still reachable: $leaked")
+    }
+
+    // Claude: as a page's render does when it launches or observes before writing its first element.
+    @Test
+    fun whatASwapStartsOutsideItsViewsEndsWithThem() = runKiteUiTest {
+        val page = Signal(0)
+        val jobs = ArrayList<Job>()
+        showKiteUi {
+            swapView {
+                swapping(current = { page() }) {
+                    jobs += launch { awaitCancellation() }
+                    text("Page $it")
+                }
+            }
+        }
+        runBlocking(Dispatchers.Main) { page.value = 1 }
+        waitForIdle()
+        onNodeWithText("Page 1").assertExists()
+        assertTrue(jobs[0].isCancelled, "the swapped-out page's coroutine still runs")
+        assertTrue(jobs[1].isActive)
     }
 
     // Compose 1.12.1 can keep a removed node's modifiers, and so its element, for a while (see the plan's known

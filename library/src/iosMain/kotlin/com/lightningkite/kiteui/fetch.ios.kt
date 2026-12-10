@@ -14,6 +14,7 @@ import io.ktor.client.engine.darwin.DarwinHttpRequestException
 import io.ktor.client.plugins.*
 import io.ktor.client.plugins.cache.*
 import io.ktor.client.plugins.cache.storage.*
+import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.plugins.websocket.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -43,6 +44,7 @@ public val client: HttpClient = HttpClient {
     // Uses Ktor's default in-memory cache storage. Responses are therefore not retained across app
     // launches; a disk-backed CacheStorage has never been written for iOS.
     install(HttpCache)
+    install(HttpCookies) { storage = nativeCookies }
 }
 
 internal actual object PlatformHttpFetcher : HttpFetcher {
@@ -53,8 +55,9 @@ internal actual object PlatformHttpFetcher : HttpFetcher {
         body: RequestBody?,
         onUploadProgress: ProgressCallback?,
         onDownloadProgress: ProgressCallback?,
+        webIncludeCredentials: Boolean,
     ): RequestResponse {
-        return run {
+        return ioThenMain {
             try {
                 fetchLog.log("-> $method $url")
                 val response = run {
@@ -118,14 +121,14 @@ internal actual object PlatformHttpFetcher : HttpFetcher {
                         }
                         onUploadProgress?.let {
                             onUpload { a, b ->
-                                run {
+                                withContext(Dispatchers.Main) {
                                     it(a, b ?: -1)
                                 }
                             }
                         }
                         onDownloadProgress?.let {
                             onDownload { a, b ->
-                                run {
+                                withContext(Dispatchers.Main) {
                                     it(a, b ?: -1)
                                 }
                             }
@@ -203,9 +206,9 @@ public actual class HttpHeaders internal constructor(public val map: MutableMap<
 public actual class RequestResponse(public val wraps: HttpResponse) {
     public actual val status: Short get() = wraps.status.value.toShort()
     public actual val ok: Boolean get() = wraps.status.isSuccess()
-    public actual suspend fun text(): String {
+    public actual suspend fun text(): String = ioThenMain {
         try {
-            return wraps.bodyAsText()
+            wraps.bodyAsText()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -213,9 +216,9 @@ public actual class RequestResponse(public val wraps: HttpResponse) {
         }
     }
 
-    public actual suspend fun blob(): Blob {
+    public actual suspend fun blob(): Blob = ioThenMain {
         try {
-            return wraps.body<ByteArray>()
+            wraps.body<ByteArray>()
                 .let { Blob(it.toNSData(), wraps.contentType()?.toString() ?: "application/octet-stream") }
         } catch (e: CancellationException) {
             throw e
@@ -272,12 +275,25 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
         onBinaryMessage.add { assertMainThread() }
     }
 
+    // Main thread only, like the callbacks.
+    private var opened = false
+    private var closeReported = false
+
+    private fun reportClose(code: Short) {
+        if (closeReported) return
+        closeReported = true
+        onClose.forEach { it(code) }
+    }
+
+    private val connection: Job
+
     init {
         @Suppress("OPT_IN_USAGE")
-        AppScope.launch(Dispatchers.IO) {
+        connection = AppScope.launch(Dispatchers.IO) {
             try {
                 client.webSocket(url) {
                     withContext(Dispatchers.Main) {
+                        opened = true
                         onOpen.forEach { it() }
                     }
                     launch {
@@ -328,7 +344,7 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
                     // Null only when the connection ended without a handshake at all.
                     val code = closeReason.await()?.code ?: 0
                     withContext(Dispatchers.Main) {
-                        onClose.forEach { it(code) }
+                        reportClose(code)
                     }
                 }
             } catch (e: CancellationException) {
@@ -336,7 +352,7 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
             } catch(e: Exception) {
                 fetchLog.log("WebSocket connection failed: ${e::class.simpleName}: ${e.message}")
                 withContext(Dispatchers.Main) {
-                    onClose.forEach { it(0) }
+                    reportClose(0)
                 }
             }
         }
@@ -344,7 +360,14 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
 
     override fun close(code: Short, reason: String) {
         stayOn = false
-        closeReason.trySend(CloseReason(code, reason))
+        if (opened) {
+            closeReason.trySend(CloseReason(code, reason))
+        } else {
+            // As a browser does for close() while CONNECTING: abandon the handshake and report an
+            // abnormal close now, rather than let the attempt run on and report its own end later.
+            connection.cancel()
+            AppScope.launch(Dispatchers.Main) { reportClose(1006) }
+        }
     }
 
     override fun send(data: String) {

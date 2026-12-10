@@ -58,6 +58,7 @@ kotlin {
         }
         getByName("jvmMain") {
             kotlin.srcDir("$library/src/commonJvmMain/kotlin")
+            kotlin.srcDir("$library/src/okHttpMain/kotlin")
             dependencies {
                 api(libs.compose.desktop)
                 api(libs.kotlinx.coroutines.swing)
