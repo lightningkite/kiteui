@@ -1,6 +1,5 @@
 package com.lightningkite.kiteui.map
 
-import cocoapods.MapLibre.*
 import com.lightningkite.kiteui.map.MapCache.Offline.Progress
 import com.lightningkite.kiteui.map.MapCache.Offline.Region
 import com.lightningkite.reactive.core.BaseReactive
@@ -14,6 +13,7 @@ import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Geometry as GeoJsonGeometry
 import platform.Foundation.*
 import platform.darwin.NSObjectProtocol
+import swiftPMImport.com.lightningkite.kiteui.library.map.*
 
 internal actual object PlatformMapCache {
     private val storage get() = MLNOfflineStorage.sharedOfflineStorage
