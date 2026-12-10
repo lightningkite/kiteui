@@ -16,8 +16,8 @@ dependencyResolutionManagement {
         maven("https://lightningkite-maven.s3.us-west-2.amazonaws.com")
     }
     versionCatalogs {
-        create("sa") { from("com.lightningkite.stack:service-abstractions-catalog:1002.0.0") }
-        create("ls") { from("com.lightningkite.stack:lightning-server-catalog:1002.1.0") }
+        create("sa") { from("com.lightningkite.stack:service-abstractions-catalog:1002.0.1") }
+        create("ls") { from("com.lightningkite.stack:lightning-server-catalog:1003.0.0") }
         create("rx") { from("com.lightningkite.stack:reactive-catalog:1000.0.1") }
     }
 }
