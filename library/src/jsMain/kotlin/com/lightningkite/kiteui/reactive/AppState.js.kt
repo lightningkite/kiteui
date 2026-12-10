@@ -58,6 +58,13 @@ public actual object AppState {
     public actual val systemLanguages: ReactiveValue<List<LanguageCode>>
         get() = _systemLanguages
 
+    private val _systemDarkMode = Signal(currentSystemDarkMode()).also { signal ->
+        window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", { _: Event -> signal.value = currentSystemDarkMode() })
+        window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", { _: Event -> signal.value = currentSystemDarkMode() })
+    }
+    public actual val systemDarkMode: ReactiveValue<Boolean?>
+        get() = _systemDarkMode
+
     private var currentLock: WakeLockSentinel? = null
     private var currentLockCount = 0
     public actual fun keepScreenOn(scope: CoroutineScope) {
@@ -129,6 +136,12 @@ private fun currentSystemLanguages(): List<LanguageCode> {
     val languages = window.navigator.languages
     return if (languages.isNotEmpty()) languages.map { LanguageCode(it) }
     else listOf(LanguageCode(window.navigator.language))
+}
+
+private fun currentSystemDarkMode(): Boolean? = when {
+    window.matchMedia("(prefers-color-scheme: dark)").matches -> true
+    window.matchMedia("(prefers-color-scheme: light)").matches -> false
+    else -> null
 }
 
 public external interface WakeLockSentinel {

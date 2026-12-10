@@ -192,7 +192,10 @@ public fun kiteUiWindow(
             onKeyEvent = root::onKeyEvent,
         ) {
             val focused = LocalWindowInfo.current.isWindowFocused
-            LaunchedEffect(focused) { AppState._inForeground.value = focused }
+            LaunchedEffect(focused) {
+                AppState._inForeground.value = focused
+                if (focused) AppState._systemDarkMode.value = AppState.currentSystemDarkMode()
+            }
             root.Content()
         }
     }

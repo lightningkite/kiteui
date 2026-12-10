@@ -42,6 +42,8 @@ public actual object AppState {
         get() = _systemLanguages.value
         set(value) { _systemLanguages.value = value }
 
+    public actual val systemDarkMode: ReactiveValue<Boolean?> = Constant(null)
+
     public actual fun keepScreenOn(scope: CoroutineScope) {
         // Nothing to do; we're server-side
     }

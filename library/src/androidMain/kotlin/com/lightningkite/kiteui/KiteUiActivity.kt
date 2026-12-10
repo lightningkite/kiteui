@@ -109,6 +109,7 @@ public abstract class KiteUiActivity : AppCompatActivity() {
             resources.displayMetrics.density,
         )
         AppState._systemLanguages.value = AppState.systemLanguagesFrom(resources.configuration)
+        AppState._systemDarkMode.value = AppState.systemDarkModeFrom(resources.configuration)
         AndroidAppContext.applicationCtx = this.applicationContext
         AndroidAppContext.activityCtx = this
 
@@ -140,6 +141,7 @@ public abstract class KiteUiActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         AppState._systemLanguages.value = AppState.systemLanguagesFrom(newConfig)
+        AppState._systemDarkMode.value = AppState.systemDarkModeFrom(newConfig)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
