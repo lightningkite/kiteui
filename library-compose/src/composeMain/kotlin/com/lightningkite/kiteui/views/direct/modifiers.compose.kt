@@ -11,6 +11,9 @@ import com.lightningkite.kiteui.views.*
 import com.lightningkite.reactive.context.ReactiveContext
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.context.reactive
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.time.Duration
 
 // Layout modifiers just record the request on the element; its parent's layout reads it.
 
@@ -94,20 +97,31 @@ private var lastHint: Popover? = null
 // The web also opens these on contextmenu (a right click or long press); hovering covers that on a desktop.
 public actual fun ElementWriter.hintPopover(
     preferredDirection: PopoverPreferredDirection,
+    delay: Duration,
     setup: ViewWriter.() -> Unit,
 ): ElementWriter = beforeSetup {
     val popover = AnchoredPopover(source = this, anchor = this)
+    var waiting: Job? = null
     reactive {
+        waiting?.cancel()
         if (!underlyingNativeElement.hovered()) return@reactive
-        val open = context.currentPopover
-        if (open != null && open !== lastHint) return@reactive
-        popover.open(preferredDirection, setup)
-        lastHint = popover.opened
+        waiting = withoutLoadingAnimations {
+            launch {
+                kotlinx.coroutines.delay(delay)
+                val open = context.currentPopover
+                if (open != null && open !== lastHint) return@launch
+                popover.open(preferredDirection) {
+                    animateIn(ScreenTransition.Fade)
+                    setup()
+                }
+                lastHint = popover.opened
+            }
+        }
     }
 }
 
 public actual fun ElementWriter.textPopover(message: String): ElementWriter = hintPopover {
-    themed(PopoverSemantic).text(message)
+    text(message)
 }
 
 // TODO: accessibility semantics for landmarks and headings.

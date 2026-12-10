@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.views
 
+import kotlin.time.Duration.Companion.seconds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -411,11 +412,25 @@ class ControlsTest {
         }
         onNodeWithText("A helpful hint").assertDoesNotExist()
         onNodeWithText("Hover for a hint").performMouseInput { moveTo(center) }
-        waitForIdle()
-        onNodeWithText("A helpful hint").assertExists()
+        waitUntilExactlyOneExists(hasText("A helpful hint"), timeoutMillis = 3_000)
         saveScreenshot(root, "hint")
         onNodeWithText("Elsewhere").performMouseInput { moveTo(center) }
         waitUntilDoesNotExist(hasText("A helpful hint"))
+    }
+
+    @Test
+    fun hintPopoverWaitsItsDelay() = runKiteUiTest {
+        show {
+            col {
+                text("Elsewhere")
+                centered.hintPopover(delay = 1.seconds) { text("A slow hint") }.text("Hover for a slow hint")
+            }
+        }
+        onNodeWithText("Hover for a slow hint").performMouseInput { moveTo(center) }
+        Thread.sleep(500)
+        waitForIdle()
+        onNodeWithText("A slow hint").assertDoesNotExist()
+        waitUntilExactlyOneExists(hasText("A slow hint"), timeoutMillis = 3_000)
     }
 
     @Test
@@ -431,8 +446,7 @@ class ControlsTest {
             }
         }
         onNodeWithText("Menu with a hint").performMouseInput { moveTo(center) }
-        waitForIdle()
-        onNodeWithText("Menu hint").assertExists()
+        waitUntilExactlyOneExists(hasText("Menu hint"), timeoutMillis = 3_000)
         onNodeWithText("Menu with a hint").performClick()
         waitForIdle()
         onNodeWithText("Menu item").assertExists()
