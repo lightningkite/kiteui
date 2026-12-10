@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.speech
 
+import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.exceptions.PlainTextException
 import com.lightningkite.kiteui.locale.LanguageCode
 import com.lightningkite.reactive.core.Reactive
@@ -15,11 +16,13 @@ public data class Utterance(
     public val text: String,
     public val language: LanguageCode? = null,
 ) {
+    @ExperimentalKiteUi
     public sealed interface Result {
         public object Completed : Result
         public object Cancelled : Result
     }
 
+    @ExperimentalKiteUi
     public sealed interface Error : Result {
         public val message: String
 
@@ -77,6 +80,7 @@ internal class OutstandingUtterances<K> {
  *
  * @see Utterance
  */
+@ExperimentalKiteUi
 public expect object TTS {
     public val isAvailable: Boolean
     public val isSpeaking: ReactiveValue<Boolean>
@@ -103,11 +107,13 @@ public expect object TTS {
     public fun clear()
 }
 
+@ExperimentalKiteUi
 public sealed interface ASRResult {
     public data class Transcript(public val text: String) : ASRResult
     public object Nothing : ASRResult
 }
 
+@ExperimentalKiteUi
 public sealed interface ASRError : ASRResult {
     public val message: String
 
@@ -135,6 +141,7 @@ public sealed interface ASRError : ASRResult {
 }
 
 /** Automatic speech recognition using each platform's own engine. */
+@ExperimentalKiteUi
 public expect object ASR {
     public val isAvailable: Boolean
     public val isListening: ReactiveValue<Boolean>
