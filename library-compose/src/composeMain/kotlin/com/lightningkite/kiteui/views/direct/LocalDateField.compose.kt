@@ -57,7 +57,7 @@ public actual class LocalDateField actual constructor(context: ElementContext) :
     override fun Content(modifier: Modifier) {
         val theme = currentTheme.theme
         val color = theme.foreground.closestColor()
-        val style = theme.font.toTextStyle(color.toCompose())
+        val style = theme.font.toTextStyle(color.toCompose()).forSingleLineField()
         BasicTextField(
             value = field,
             onValueChange = { typed ->

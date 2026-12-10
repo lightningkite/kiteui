@@ -54,6 +54,7 @@ internal class HintPopoverTrigger(
 
 public actual fun ElementWriter.hintPopover(
     preferredDirection: PopoverPreferredDirection,
+    delay: kotlin.time.Duration,
     setup: ViewWriter.() -> Unit,
 ): ElementWriter {
     return beforeSetup {
