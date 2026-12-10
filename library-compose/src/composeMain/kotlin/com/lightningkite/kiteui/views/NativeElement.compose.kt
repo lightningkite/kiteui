@@ -55,12 +55,18 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.platform.LocalDensity
@@ -415,16 +421,7 @@ public actual abstract class NativeElement actual constructor(context: ElementCo
             .drawWithContent {
                 if (screenAnimation?.collapses == true) clipRect { this@drawWithContent.drawContent() } else drawContent()
             }
-            .layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints)
-                val shown = 1f - collapsedFraction
-                if (shown == 1f) return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-                val vertical = (parent as NativeLinearLayoutElement).layoutVertical
-                // A weighted element's size is fixed by the parent, which shrinks its weight instead.
-                val width = if (!vertical && !constraints.hasFixedWidth) (placeable.width * shown).roundToInt() else placeable.width
-                val height = if (vertical && !constraints.hasFixedHeight) (placeable.height * shown).roundToInt() else placeable.height
-                layout(width, height) { placeable.place(0, 0) }
-            }
+            .then(CollapseElement(this))
         sizeConstraints?.let { m = m.sized(it) }
         // Inside the sizing, so that like the web's getBoundingClientRect this is the element's own box, even where it
         // overflows the space its parent gave it.
@@ -545,6 +542,48 @@ public actual abstract class NativeElement actual constructor(context: ElementCo
 
 // The release (by its time) that an element has taken as a double-click, so its ancestors don't take it too.
 private var claimedDoubleClick = -1L
+
+private data class CollapseElement(val element: NativeElement) : ModifierNodeElement<CollapseNode>() {
+    override fun create() = CollapseNode(element)
+    override fun update(node: CollapseNode) { node.element = element }
+}
+
+// Claude: a shownWhen collapse.  The element shrinks along its linear parent's axis while drawn at its full size,
+// clipped; only a collapsing element's parent is known to be linear.
+private class CollapseNode(var element: NativeElement) : Modifier.Node(), LayoutModifierNode {
+    private val shown get() = 1f - element.collapsedFraction
+    private val vertical get() = (element.parent as NativeLinearLayoutElement).layoutVertical
+
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        val shown = shown
+        if (shown == 1f) return layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        // Claude: a weighted element's size is fixed by the parent, which shrinks its weight instead.
+        val width = if (!vertical && !constraints.hasFixedWidth) (placeable.width * shown).roundToInt() else placeable.width
+        val height = if (vertical && !constraints.hasFixedHeight) (placeable.height * shown).roundToInt() else placeable.height
+        return layout(width, height) { placeable.place(0, 0) }
+    }
+
+    // Claude: across the parent's axis it's as big as at its full size, as that's how it's drawn.  Asked at its
+    // shrunken size instead, text in it would wrap, and the row it's leaving would grow taller as it went.
+    private fun intrinsic(asksWidth: Boolean, given: Int, ask: (Int) -> Int): Int {
+        val shown = shown
+        return when {
+            shown == 1f -> ask(given)
+            vertical == asksWidth -> ask(Constraints.Infinity)
+            else -> (ask(given) * shown).roundToInt()
+        }
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) =
+        intrinsic(asksWidth = true, height, measurable::maxIntrinsicWidth)
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) =
+        intrinsic(asksWidth = true, height, measurable::minIntrinsicWidth)
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) =
+        intrinsic(asksWidth = false, width, measurable::maxIntrinsicHeight)
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) =
+        intrinsic(asksWidth = false, width, measurable::minIntrinsicHeight)
+}
 
 // Any pointer input node takes the pointer over the element's bounds so, as on the web, it doesn't reach what's
 // behind (a dialog card over a page).  So, like Compose's clickable, this only has one while it's enabled.

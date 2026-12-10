@@ -9,7 +9,7 @@ import org.w3c.dom.HTMLElement
 
 public actual fun SwapView.nativeSwap(
     transition: ScreenTransition,
-    createNewView: ViewWriter.() -> Unit
+    writeNewView: () -> Unit
 ) {
     val keyframeName = context.kiteUiCss.transition(transition)
 
@@ -24,7 +24,7 @@ public actual fun SwapView.nativeSwap(
         }
     }
     withoutAnimation {
-        withChildContext().createNewView()
+        writeNewView()
     }
     children.lastOrNull().takeUnless { it == previousLast }?.let { newView ->
         previousLast = newView

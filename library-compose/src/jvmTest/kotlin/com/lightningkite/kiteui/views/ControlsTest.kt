@@ -438,6 +438,25 @@ class ControlsTest {
         onNodeWithText("Menu item").assertExists()
     }
 
+    // Claude: the hint's hover is seen a moment after the click opens the menu; opening the hint then mustn't close it.
+    @Test
+    fun menuButtonWithAHintOpensOnAnImmediateClick() = runKiteUiTest {
+        show {
+            col {
+                text("Elsewhere")
+                centered.textPopover("Menu hint").menuButton {
+                    requireClick = true
+                    opensMenu { text("Menu item") }
+                    text("Menu with a hint")
+                }
+            }
+        }
+        onNodeWithText("Menu with a hint").performClick()
+        waitForIdle()
+        onNodeWithText("Menu item").assertExists()
+        onNodeWithText("Menu hint").assertDoesNotExist()
+    }
+
     @Test
     fun openPopoverFromAButton() = runKiteUiTest {
         val root = show {

@@ -161,6 +161,27 @@ class AnimationTest {
         assertEquals(open.value, bounds("Below").top.value, 0.5f)
     }
 
+    // An item leaving a row narrows, but is drawn at its full width, so its text mustn't wrap and grow the row taller.
+    @Test
+    fun collapsingInARowKeepsItsHeight() = runKiteUiTest {
+        mainClock.autoAdvance = false
+        val items = Signal(listOf("First item", "Second item", "Third item"))
+        showKiteUi {
+            col {
+                scrollingHorizontally.row {
+                    rowOf(items, id = { it }) { item -> row { text { ::content { item() } }; text("x") } }
+                }
+                text("Below")
+            }
+        }
+        val open = bounds("Below").top
+        runOnUiThread { items.value = listOf("First item", "Third item") }
+        for (frame in 0 until 20) {
+            mainClock.advanceTimeByFrame()
+            assertEquals(open.value, bounds("Below").top.value, 0.5f, "Below moved on frame $frame")
+        }
+    }
+
     @Test
     fun dynamicWeightAnimatesFromNaturalSize() = runKiteUiTest {
         mainClock.autoAdvance = false
