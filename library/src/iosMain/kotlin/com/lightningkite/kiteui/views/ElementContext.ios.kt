@@ -75,10 +75,12 @@ public actual class ElementContext(public val controller: UIViewController, pare
             if (dismissedBeforePresented.remove(vc)) return
             host.presentViewController(vc, animated = true, completion = null)
         }
-        if (host.presentedViewController != null) {
-            host.dismissViewControllerAnimated(true) { show() }
-        } else {
-            show()
+        val presented = host.presentedViewController
+        when {
+            presented == null -> show()
+            // Claude: UIKit ignores a dismiss while one is animating and never calls its completion, so wait it out instead.
+            presented.isBeingDismissed -> host.transitionCoordinator?.animateAlongsideTransition(null) { show() } ?: show()
+            else -> host.dismissViewControllerAnimated(true) { show() }
         }
     }
 
