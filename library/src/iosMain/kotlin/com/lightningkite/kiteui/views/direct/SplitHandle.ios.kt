@@ -6,12 +6,16 @@ import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ObjCAction
 import kotlinx.cinterop.readValue
 import kotlinx.cinterop.useContents
+import platform.CoreGraphics.CGPoint
 import platform.CoreGraphics.CGPointMake
+import platform.CoreGraphics.CGRectContainsPoint
+import platform.CoreGraphics.CGRectInset
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGRectZero
 import platform.CoreGraphics.CGSize
 import platform.CoreGraphics.CGSizeMake
 import platform.QuartzCore.CALayer
+import platform.UIKit.UIEvent
 import platform.UIKit.UIGestureRecognizerStateBegan
 import platform.UIKit.UIGestureRecognizerStateChanged
 import platform.UIKit.UIPanGestureRecognizer
@@ -65,8 +69,15 @@ public class NSplitHandle : UIView(CGRectZero.readValue()) {
     override fun layoutSubviews() {
         super.layoutSubviews()
         bounds.useContents { line.frame = CGRectMake(size.width / 2 - 0.5, 0.0, 1.0, size.height) }
+        // Hit tests go front to back, so the later neighbor would take touches on its side of the line.
+        // LinearLayout lays out by arrangedSubviews, not subviews, so this changes only what's in front.
+        superview?.let { if (it.subviews.lastOrNull() != this) it.bringSubviewToFront(this) }
     }
 
+    // Takes 1pt of layout, like a separator, but answers touches 3pt either side of it.
+    override fun pointInside(point: CValue<CGPoint>, withEvent: UIEvent?): Boolean =
+        CGRectContainsPoint(CGRectInset(bounds, -3.0, 0.0), point)
+
     override fun sizeThatFits(size: CValue<CGSize>): CValue<CGSize> =
-        CGSizeMake(6.0, size.useContents { height })
+        CGSizeMake(1.0, size.useContents { height })
 }

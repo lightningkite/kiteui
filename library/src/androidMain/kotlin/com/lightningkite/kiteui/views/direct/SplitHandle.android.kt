@@ -24,6 +24,9 @@ public actual class SplitHandle actual constructor(context: ElementContext) : Na
 
     override fun nativeApplyTheme(theme: ThemeAndBack) {
         super.nativeApplyTheme(theme)
+        // Above any theme's elevation, so it's in front of the later neighbor, for drawing and for touches.
+        // The theme just reset it, which is why it's set here. With no outline, it casts no shadow.
+        native.elevation = 1000f
         native.line.color = theme.theme.separator.colorInt()
         native.invalidate()
     }
@@ -35,11 +38,22 @@ public class NSplitHandle(context: Context) : View(context) {
     private var lastX: Float? = null
     private val density get() = resources.displayMetrics.density
 
+    init {
+        outlineProvider = null
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         setMeasuredDimension(
-            if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.EXACTLY) MeasureSpec.getSize(widthMeasureSpec) else (6 * density).roundToInt(),
+            if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.EXACTLY) MeasureSpec.getSize(widthMeasureSpec) else density.roundToInt().coerceAtLeast(1),
             MeasureSpec.getSize(heightMeasureSpec),
         )
+    }
+
+    // Takes 1dp of layout, like a separator, but its bounds reach 3dp over both neighbors,
+    // as Android only gives a view the touches inside its bounds.
+    override fun layout(l: Int, t: Int, r: Int, b: Int) {
+        val grab = (3 * density).roundToInt()
+        super.layout(l - grab, t, r + grab, b)
     }
 
     override fun onDraw(canvas: android.graphics.Canvas) {

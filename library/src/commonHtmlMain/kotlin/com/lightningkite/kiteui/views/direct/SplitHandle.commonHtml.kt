@@ -10,12 +10,18 @@ public actual class SplitHandle actual constructor(context: ElementContext) : Na
     init {
         native.tag = "div"
         native.setAttribute("aria-label", "Resize")
-        native.setStyleProperty("width", "6px")
+        // Takes 1px of layout, like a separator; the negative margins spread a 7px grab area over both
+        // neighbors. max-width is lifted because a shownWhen wrapper is only that 1px wide, and z-index must beat
+        // the small z-indexes KiteUI puts on the later neighbor's children (1 wasn't enough).
+        native.setStyleProperty("width", "7px")
+        native.setStyleProperty("max-width", "none")
+        native.setStyleProperty("margin", "0 -3px")
+        native.setStyleProperty("position", "relative")
+        native.setStyleProperty("z-index", "10")
         native.setStyleProperty("align-self", "stretch")
         native.setStyleProperty("flex-shrink", "0")
         native.setStyleProperty("cursor", "ew-resize")
         native.setStyleProperty("touch-action", "none")
-        // Claude: a 1px line down the middle of a 6px bar, so it's easy to grab but looks like a separator.
         native.setStyleProperty("background", "linear-gradient(var(--separator-color, currentcolor), var(--separator-color, currentcolor)) center / 1px 100% no-repeat")
         followDrags()
     }
