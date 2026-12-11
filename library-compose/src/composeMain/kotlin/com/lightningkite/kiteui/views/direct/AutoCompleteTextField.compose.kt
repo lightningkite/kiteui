@@ -55,7 +55,7 @@ public actual class AutoCompleteTextField actual constructor(context: ElementCon
         val theme = currentTheme.theme
         val color = theme.foreground.closestColor()
         val hints = keyboardHints
-        val style = theme.font.toTextStyle(color.toCompose())
+        val style = theme.font.toTextStyle(color.toCompose()).forSingleLineField()
         // Like a browser's datalist: suggestions containing the text, ignoring case.
         val matches = suggestions.filter { it.contains(field.text, ignoreCase = true) && it != field.text }
         val showsList = suggesting && matches.isNotEmpty()

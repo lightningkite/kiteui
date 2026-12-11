@@ -23,6 +23,7 @@ import platform.UIKit.UIApplication
 import platform.UIKit.UIKeyboardWillHideNotification
 import platform.UIKit.UIKeyboardWillShowNotification
 import platform.UIKit.UIScreen
+import platform.UIKit.UIUserInterfaceStyle
 import platform.darwin.NSObject
 import platform.darwin.sel_registerName
 
@@ -49,6 +50,9 @@ public actual object AppState {
         @ObjCAction
         fun onFrame() {
             refreshWindowInfo()
+            // Claude: per frame, as refreshWindowInfo is; iOS has no app-wide notification for a change of theme.
+            val dark = currentSystemDarkMode()
+            if (dark != _systemDarkMode.value) _systemDarkMode.value = dark
             _animationFrame.invokeAll()
         }
     }
@@ -119,6 +123,15 @@ public actual object AppState {
     internal val _systemLanguages = Signal(currentSystemLanguages())
     public actual val systemLanguages: ReactiveValue<List<LanguageCode>>
         get() = _systemLanguages
+
+    private fun currentSystemDarkMode(): Boolean? = when (UIScreen.mainScreen.traitCollection.userInterfaceStyle) {
+        UIUserInterfaceStyle.UIUserInterfaceStyleDark -> true
+        UIUserInterfaceStyle.UIUserInterfaceStyleLight -> false
+        else -> null
+    }
+    internal val _systemDarkMode = Signal(currentSystemDarkMode())
+    public actual val systemDarkMode: ReactiveValue<Boolean?>
+        get() = _systemDarkMode
 
     private var currentLockCount = 0
     public actual fun keepScreenOn(scope: CoroutineScope) {

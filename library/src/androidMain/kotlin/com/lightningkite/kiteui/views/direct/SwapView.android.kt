@@ -3,6 +3,7 @@ package com.lightningkite.kiteui.views.direct
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import com.lightningkite.kiteui.InternalKiteUi
 import com.lightningkite.kiteui.OverrideOnly
 import com.lightningkite.kiteui.PerformanceInfo
 import com.lightningkite.kiteui.models.ScreenTransition
@@ -12,12 +13,14 @@ import com.lightningkite.reactive.context.*
 import kotlinx.coroutines.CoroutineScope
 
 
+@OptIn(InternalKiteUi::class)
 public actual class SwapView actual constructor(context: ElementContext) : NativeContainerElement(context) {
     actual override val underlyingNativeElement: SwapView get() = this
 
     override val native: FrameLayout = FrameLayout(context.activity)
 
     private var currentView: Element? = this.children.firstOrNull()
+    private val scopes = SwapScopes(this)
 
     public companion object {
         internal val swapTimeMakeViewPerformance: PerformanceInfo = PerformanceInfo("swapTimeMakeView")
@@ -31,7 +34,7 @@ public actual class SwapView actual constructor(context: ElementContext) : Nativ
         native.visibility = View.VISIBLE
         val oldView = this.currentView
         var newViewHolder: Element? = null
-        val writer = object : ViewWriter, CoroutineScope by this {
+        val writer = object : ViewWriter, CoroutineScope by scopes.next() {
             override val context: ElementContext = this@SwapView.context.child()
 
             @OverrideOnly

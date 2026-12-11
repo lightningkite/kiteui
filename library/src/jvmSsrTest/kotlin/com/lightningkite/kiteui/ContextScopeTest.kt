@@ -6,6 +6,9 @@ import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.l2.overlayFrame
 import com.lightningkite.kiteui.views.l2.titleDepth
 import com.lightningkite.kiteui.views.l2.titledSection
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -59,6 +62,24 @@ class ContextScopeTest {
         } finally {
             tree.shutdown()
         }
+    }
+
+    @Test
+    fun whatASwapStartsOutsideItsViewsEndsAtTheNext() {
+        lateinit var swap: SwapView
+        val jobs = ArrayList<Job>()
+        val tree = elementTree {
+            swap = swapView { }
+            swap.swap { jobs += launch { awaitCancellation() }; text { } }
+            swap.swap { jobs += launch { awaitCancellation() }; text { } }
+        }
+        try {
+            assertTrue(jobs[0].isCancelled)
+            assertTrue(jobs[1].isActive)
+        } finally {
+            tree.shutdown()
+        }
+        assertTrue(jobs[1].isCancelled, "ends with the swap view too")
     }
 
     @Test

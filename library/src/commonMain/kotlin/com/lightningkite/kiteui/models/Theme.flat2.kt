@@ -127,5 +127,14 @@ public fun Theme.Companion.flat2(
         DialogSemantic.override {
             it.withBack(outlineWidth = 1.dp, padding = Edges(2.rem), cascading = false)
         },
+        PopoverSemantic.override {
+            it.withBack(
+                cascading = false,
+                outlineWidth = 1.dp,
+                background = it.background.closestColor().toHSP().let {
+                    it.copy(brightness = it.brightness + brightnessStep)
+                }.toRGB(),
+            )
+        },
     ),
 )
