@@ -39,7 +39,7 @@ public expect class ElementContext: ElementContextCommonCode {
     /**
      * Returns `true` if the platform is in dark mode, `false` if light, or `null` if unknown.
      *
-     * Always `null` on web and desktop. Android and iOS read the system setting.
+     * On web and desktop it's [com.lightningkite.kiteui.reactive.AppState.systemDarkMode]; Android and iOS read this context's own setting.
      */
     public val darkMode: Boolean?
 

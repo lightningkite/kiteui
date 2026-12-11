@@ -43,6 +43,18 @@ public actual object AppState {
         return (0 until locales.size()).mapNotNull { locales[it] }.map { LanguageCode(it.toLanguageTag()) }
     }
 
+    internal val _systemDarkMode = Signal(systemDarkModeFrom(Resources.getSystem().configuration))
+    public actual val systemDarkMode: ReactiveValue<Boolean?>
+        get() = _systemDarkMode
+
+    /** Reads [Configuration.uiMode]'s night bits. Kept in sync with [Configuration] changes by [com.lightningkite.kiteui.KiteUiActivity]. */
+    internal fun systemDarkModeFrom(configuration: Configuration): Boolean? =
+        when (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) {
+            Configuration.UI_MODE_NIGHT_YES -> true
+            Configuration.UI_MODE_NIGHT_NO -> false
+            else -> null
+        }
+
     private var currentLockCount = 0
     public actual fun keepScreenOn(scope: CoroutineScope) {
         if(currentLockCount++ == 0) {
