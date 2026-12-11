@@ -116,8 +116,10 @@
 - **`splitHandle`: a line between two side-by-side panes, dragged to resize them.** It takes 1dp of layout, like
   a `separator`, but can be grabbed a few dp either side of it. It resizes nothing itself: `onDrag` gets how far
   the pointer moved, in dp, to add to a pane's width. Animations are off while it's dragged, so the panes keep up
-  with the pointer. For panes split by weight, turn the distance into a share of the panes' widths from
-  `screenRectangle()`, converting it to view units first with `it.dp.viewUnits`.
+  with the pointer.
+- **`splitPanes`: two panes split by weight, with a `splitHandle` between them.** Also experimental. It takes the
+  first pane's share as a `MutableReactiveValue<Double>` (a `PersistentProperty` keeps it between visits) and a
+  range to keep it in, and turns drags into changes of that share.
 
 ### Navigation
 

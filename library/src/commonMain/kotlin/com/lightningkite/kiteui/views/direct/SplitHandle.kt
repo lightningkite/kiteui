@@ -9,8 +9,7 @@ import com.lightningkite.kiteui.views.NativeElement
  * It resizes nothing itself: [onDrag] gets how far it moved, to change a pane's width. Animations are off while
  * it's dragged, so the panes follow the pointer.
  *
- * For panes split by weight, turn the distance into a share of the panes' combined width from
- * [NativeElement.screenRectangle]. That is in view units, not dp, so convert first: `it.dp.viewUnits`.
+ * For two panes split by weight, use [splitPanes], which keeps their share for you.
  *
  * ```kotlin
  * row {

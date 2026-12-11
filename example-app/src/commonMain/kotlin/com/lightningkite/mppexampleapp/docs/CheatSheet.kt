@@ -316,6 +316,26 @@ object CheatSheet : DocPage {
                             }
                         )
                         example(
+                            name = "splitPanes",
+                            description = "Two panes in a row, split by weight, with a splitHandle between them.",
+                            code = """
+                        val share = Signal(0.3)
+                        sizeConstraints(height = 6.rem).splitPanes(
+                            share,
+                            first = { card.text("First") },
+                            second = { card.text("Second") },
+                        )
+                    """.trimIndent(),
+                            result = {
+                                val share = Signal(0.3)
+                                sizeConstraints(height = 6.rem).splitPanes(
+                                    share,
+                                    first = { card.text("First") },
+                                    second = { card.text("Second") },
+                                )
+                            }
+                        )
+                        example(
                             name = "space",
                             description = "Creates a thin line in a row or column.",
                             code = """
