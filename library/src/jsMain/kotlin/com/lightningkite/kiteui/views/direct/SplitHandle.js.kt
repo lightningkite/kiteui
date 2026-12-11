@@ -19,7 +19,7 @@ internal actual fun SplitHandle.followDrags() {
             event as PointerEvent
             val from = lastX ?: return@addEventListener
             lastX = event.clientX.toDouble()
-            onDrag((event.clientX - from).toFloat())
+            onDrag(event.clientX - from)
         })
         handle.addEventListener("pointerup", { lastX = null; animationsEnabled = true })
         handle.addEventListener("pointercancel", { lastX = null; animationsEnabled = true })

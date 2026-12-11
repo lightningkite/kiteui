@@ -4,7 +4,7 @@ import com.lightningkite.kiteui.views.ElementContext
 import com.lightningkite.kiteui.views.NativeElement
 
 public actual class SplitHandle actual constructor(context: ElementContext) : NativeElement(context) {
-    public actual var onDrag: (Float) -> Unit = {}
+    public actual var onDrag: (Double) -> Unit = {}
 
     init {
         native.tag = "div"

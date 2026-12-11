@@ -14,7 +14,7 @@ class SplitHandleTest {
     @Test fun inShownWhen() = check(wrapped = true)
 
     private fun check(wrapped: Boolean) = runKiteUiTest {
-        var dragged = 0f
+        var dragged = 0.0
         lateinit var left: NativeElement
         lateinit var right: NativeElement
         showKiteUi {
@@ -30,7 +30,7 @@ class SplitHandleTest {
         // Claude: offsets from the line's 1px slot, which starts at leftEnd; the grab area is 3px either side of it.
         val grabbed = listOf(-6f, -2.5f, -0.5f, 0.5f, 2.5f, 3.5f, 7f).associateWith { dx ->
             val x = leftEnd + dx
-            dragged = 0f
+            dragged = 0.0
             onRoot().performMouseInput {
                 val d = density
                 moveTo(Offset(x.toFloat() * d, 20f * d)); press()
@@ -38,7 +38,7 @@ class SplitHandleTest {
                 release()
             }
             waitForIdle()
-            dragged != 0f
+            dragged != 0.0
         }
         assertEquals(1.0, (rightStart - leftEnd).toDouble(), 0.01, "the handle takes 1px of layout")
         assertEquals(listOf(false, true, true, true, true, true, false), grabbed.values.toList(), "grabbed at $grabbed")

@@ -27,7 +27,7 @@ import platform.darwin.sel_registerName
 public actual class SplitHandle actual constructor(context: ElementContext) : NativeElement(context) {
     override val native: NSplitHandle = NSplitHandle()
 
-    public actual var onDrag: (Float) -> Unit
+    public actual var onDrag: (Double) -> Unit
         get() = native.onDrag
         set(value) { native.onDrag = value }
 
@@ -38,7 +38,7 @@ public actual class SplitHandle actual constructor(context: ElementContext) : Na
 }
 
 public class NSplitHandle : UIView(CGRectZero.readValue()) {
-    internal var onDrag: (Float) -> Unit = {}
+    internal var onDrag: (Double) -> Unit = {}
     internal val line = CALayer()
 
     // points are already dp. The translation is taken in the superview, as the handle itself moves while
@@ -51,7 +51,7 @@ public class NSplitHandle : UIView(CGRectZero.readValue()) {
                 UIGestureRecognizerStateChanged -> {
                     val dx = recognizer.translationInView(superview).useContents { x }
                     recognizer.setTranslation(CGPointMake(0.0, 0.0), superview)
-                    onDrag(dx.toFloat())
+                    onDrag(dx)
                 }
                 else -> animationsEnabled = true
             }

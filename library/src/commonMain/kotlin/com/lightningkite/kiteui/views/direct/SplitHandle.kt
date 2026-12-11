@@ -10,7 +10,7 @@ import com.lightningkite.kiteui.views.NativeElement
  * it's dragged, so the panes follow the pointer.
  *
  * For panes split by weight, turn the distance into a share of the panes' combined width from
- * [NativeElement.screenRectangle]. That is in view units, not dp, so convert first: `it.toDouble().dp.viewUnits`.
+ * [NativeElement.screenRectangle]. That is in view units, not dp, so convert first: `it.dp.viewUnits`.
  *
  * ```kotlin
  * row {
@@ -22,7 +22,7 @@ import com.lightningkite.kiteui.views.NativeElement
  */
 public expect class SplitHandle(context: ElementContext) : NativeElement {
     /** Receives how far the pointer moved to the right, in dp; negative is to the left. */
-    public var onDrag: (Float) -> Unit
+    public var onDrag: (Double) -> Unit
 }
 
 /** How far either side of its 1dp line a [SplitHandle] can be grabbed, in dp. */

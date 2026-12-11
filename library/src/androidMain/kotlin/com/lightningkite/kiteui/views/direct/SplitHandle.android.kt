@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 public actual class SplitHandle actual constructor(context: ElementContext) : NativeElement(context) {
     override val native: NSplitHandle = NSplitHandle(context.activity).apply { contentDescription = "Resize" }
 
-    public actual var onDrag: (Float) -> Unit
+    public actual var onDrag: (Double) -> Unit
         get() = native.onDrag
         set(value) { native.onDrag = value }
 
@@ -26,7 +26,7 @@ public actual class SplitHandle actual constructor(context: ElementContext) : Na
 }
 
 public class NSplitHandle(context: Context) : View(context) {
-    internal var onDrag: (Float) -> Unit = {}
+    internal var onDrag: (Double) -> Unit = {}
     internal val line = Paint()
     private var lastX: Float? = null
     private val density get() = resources.displayMetrics.density
@@ -65,7 +65,7 @@ public class NSplitHandle(context: Context) : View(context) {
             MotionEvent.ACTION_MOVE -> {
                 val from = lastX ?: return true
                 lastX = event.rawX
-                onDrag((event.rawX - from) / density)
+                onDrag(((event.rawX - from) / density).toDouble())
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 lastX = null

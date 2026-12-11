@@ -28,7 +28,7 @@ class SplitHandleTest {
     class TestActivity : KiteUiActivity() {
         override val mainNavigator: PageNavigator = PageNavigator { Routes(listOf(), mapOf(), Page.Empty) }
         override val theme: ReactiveContext.() -> Theme = { Theme(id = "unitTest") }
-        var dragged = 0f
+        var dragged = 0.0
         lateinit var left: Element
         lateinit var right: Element
 
@@ -59,13 +59,13 @@ class SplitHandleTest {
 
             // Claude: offsets in dp from the line's 1dp slot, which starts at leftEnd; the grab area is 3dp either side of it.
             val grabbed = listOf(-6f, -2.5f, -0.5f, 0.5f, 2.5f, 3.5f, 7f).associateWith { dx ->
-                activity.dragged = 0f
+                activity.dragged = 0.0
                 val x = leftEnd + dx * density
                 val down = SystemClock.uptimeMillis()
                 activity.dispatchTouchEvent(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0))
                 for (i in 1..4) activity.dispatchTouchEvent(MotionEvent.obtain(down, down + i, MotionEvent.ACTION_MOVE, x + i * 10 * density, y, 0))
                 activity.dispatchTouchEvent(MotionEvent.obtain(down, down + 5, MotionEvent.ACTION_UP, x + 40 * density, y, 0))
-                activity.dragged != 0f
+                activity.dragged != 0.0
             }
             assertEquals(1f, (rightStart - leftEnd) / density, 0.5f, "the handle takes 1dp of layout")
             assertEquals(listOf(false, true, true, true, true, true, false), grabbed.values.toList(), "grabbed at $grabbed")

@@ -25,7 +25,7 @@ import com.lightningkite.kiteui.views.toBrush
 import java.awt.Cursor
 
 public actual class SplitHandle actual constructor(context: ElementContext) : NativeElement(context) {
-    public actual var onDrag: (Float) -> Unit = {}
+    public actual var onDrag: (Double) -> Unit = {}
 
     @Composable
     override fun Content(modifier: Modifier) {
@@ -45,7 +45,7 @@ public actual class SplitHandle actual constructor(context: ElementContext) : Na
                 .semantics { contentDescription = "Resize" }
                 .pointerHoverIcon(resizeIcon)
                 .draggable(
-                    rememberDraggableState { pixels -> onDrag(pixels / density) },
+                    rememberDraggableState { pixels -> onDrag((pixels / density).toDouble()) },
                     Orientation.Horizontal,
                     onDragStarted = { animationsEnabled = false },
                     onDragStopped = { animationsEnabled = true },
