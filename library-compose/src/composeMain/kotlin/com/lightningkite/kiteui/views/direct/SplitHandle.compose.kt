@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -27,8 +26,6 @@ import java.awt.Cursor
 
 public actual class SplitHandle actual constructor(context: ElementContext) : NativeElement(context) {
     public actual var onDrag: (Float) -> Unit = {}
-    private var measuredWidth = 0f
-    public actual val containerWidth: Float get() = measuredWidth
 
     @Composable
     override fun Content(modifier: Modifier) {
@@ -46,9 +43,6 @@ public actual class SplitHandle actual constructor(context: ElementContext) : Na
                 }
                 .fillMaxHeight()
                 .semantics { contentDescription = "Resize" }
-                .onGloballyPositioned { coordinates ->
-                    coordinates.parentLayoutCoordinates?.let { measuredWidth = it.size.width / density }
-                }
                 .pointerHoverIcon(resizeIcon)
                 .draggable(
                     rememberDraggableState { pixels -> onDrag(pixels / density) },

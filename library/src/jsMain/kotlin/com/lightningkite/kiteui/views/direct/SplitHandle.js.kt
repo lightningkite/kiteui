@@ -25,7 +25,3 @@ internal actual fun SplitHandle.followDrags() {
         handle.addEventListener("pointercancel", { lastX = null; animationsEnabled = true })
     }
 }
-
-// The row, not the parent element, which is a wrapper when the handle has a modifier like shownWhen.
-internal actual fun SplitHandle.rowWidth(): Float =
-    (native.element as? HTMLElement)?.closest(".kiteui-row")?.clientWidth?.toFloat() ?: 0f

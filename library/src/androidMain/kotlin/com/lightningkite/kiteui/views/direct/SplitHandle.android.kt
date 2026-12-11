@@ -15,13 +15,6 @@ public actual class SplitHandle actual constructor(context: ElementContext) : Na
         get() = native.onDrag
         set(value) { native.onDrag = value }
 
-    public actual val containerWidth: Float
-        get() {
-            // A handle given a size sits in a DesiredSizeView, inside the row.
-            val holder = native.parent.let { if (it is DesiredSizeView) it.parent else it } as? View
-            return (holder?.width ?: 0) / native.resources.displayMetrics.density
-        }
-
     override fun nativeApplyTheme(theme: ThemeAndBack) {
         super.nativeApplyTheme(theme)
         // Above any theme's elevation, so it's in front of the later neighbor, for drawing and for touches.

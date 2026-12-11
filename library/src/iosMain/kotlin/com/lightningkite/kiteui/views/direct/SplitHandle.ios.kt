@@ -31,9 +31,6 @@ public actual class SplitHandle actual constructor(context: ElementContext) : Na
         get() = native.onDrag
         set(value) { native.onDrag = value }
 
-    public actual val containerWidth: Float
-        get() = native.superview?.bounds?.useContents { size.width.toFloat() } ?: 0f
-
     override fun nativeApplyTheme(theme: ThemeAndBack) {
         super.nativeApplyTheme(theme)
         native.line.backgroundColor = theme.theme.separator.closestColor().toUiColor().CGColor

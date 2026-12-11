@@ -5,7 +5,6 @@ import com.lightningkite.kiteui.views.NativeElement
 
 public actual class SplitHandle actual constructor(context: ElementContext) : NativeElement(context) {
     public actual var onDrag: (Float) -> Unit = {}
-    public actual val containerWidth: Float get() = rowWidth()
 
     init {
         native.tag = "div"
@@ -29,6 +28,3 @@ public actual class SplitHandle actual constructor(context: ElementContext) : Na
 
 /** Calls [SplitHandle.onDrag] as the pointer drags this handle. */
 internal expect fun SplitHandle.followDrags()
-
-/** Returns the width of the row holding this handle, or `0` if it isn't laid out. */
-internal expect fun SplitHandle.rowWidth(): Float
