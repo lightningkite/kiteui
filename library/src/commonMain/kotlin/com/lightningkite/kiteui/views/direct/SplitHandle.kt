@@ -24,3 +24,6 @@ public expect class SplitHandle(context: ElementContext) : NativeElement {
     /** The width of the row holding this handle, in dp. */
     public val containerWidth: Float
 }
+
+/** How far either side of its 1dp line a [SplitHandle] can be grabbed, in dp. */
+internal const val SPLIT_HANDLE_REACH: Int = 3

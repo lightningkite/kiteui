@@ -5,17 +5,17 @@ import com.lightningkite.kiteui.views.NativeElement
 
 public actual class SplitHandle actual constructor(context: ElementContext) : NativeElement(context) {
     public actual var onDrag: (Float) -> Unit = {}
-    public actual val containerWidth: Float get() = parentWidth()
+    public actual val containerWidth: Float get() = rowWidth()
 
     init {
         native.tag = "div"
         native.setAttribute("aria-label", "Resize")
-        // Takes 1px of layout, like a separator; the negative margins spread a 7px grab area over both
+        // Takes 1px of layout, like a separator; the negative margins spread the grab area over both
         // neighbors. max-width is lifted because a shownWhen wrapper is only that 1px wide, and z-index must beat
         // the small z-indexes KiteUI puts on the later neighbor's children (1 wasn't enough).
-        native.setStyleProperty("width", "7px")
+        native.setStyleProperty("width", "${1 + 2 * SPLIT_HANDLE_REACH}px")
         native.setStyleProperty("max-width", "none")
-        native.setStyleProperty("margin", "0 -3px")
+        native.setStyleProperty("margin", "0 -${SPLIT_HANDLE_REACH}px")
         native.setStyleProperty("position", "relative")
         native.setStyleProperty("z-index", "10")
         native.setStyleProperty("align-self", "stretch")
@@ -30,5 +30,5 @@ public actual class SplitHandle actual constructor(context: ElementContext) : Na
 /** Calls [SplitHandle.onDrag] as the pointer drags this handle. */
 internal expect fun SplitHandle.followDrags()
 
-/** Returns the width of the element holding this handle, or `0` if it isn't laid out. */
-internal expect fun SplitHandle.parentWidth(): Float
+/** Returns the width of the row holding this handle, or `0` if it isn't laid out. */
+internal expect fun SplitHandle.rowWidth(): Float

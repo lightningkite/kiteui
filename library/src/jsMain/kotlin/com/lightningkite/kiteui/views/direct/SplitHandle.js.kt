@@ -26,5 +26,6 @@ internal actual fun SplitHandle.followDrags() {
     }
 }
 
-internal actual fun SplitHandle.parentWidth(): Float =
-    (native.element as? HTMLElement)?.parentElement?.clientWidth?.toFloat() ?: 0f
+// The row, not the parent element, which is a wrapper when the handle has a modifier like shownWhen.
+internal actual fun SplitHandle.rowWidth(): Float =
+    (native.element as? HTMLElement)?.closest(".kiteui-row")?.clientWidth?.toFloat() ?: 0f

@@ -74,9 +74,9 @@ public class NSplitHandle : UIView(CGRectZero.readValue()) {
         superview?.let { if (it.subviews.lastOrNull() != this) it.bringSubviewToFront(this) }
     }
 
-    // Takes 1pt of layout, like a separator, but answers touches 3pt either side of it.
+    // Takes 1pt of layout, like a separator, but answers touches either side of it.
     override fun pointInside(point: CValue<CGPoint>, withEvent: UIEvent?): Boolean =
-        CGRectContainsPoint(CGRectInset(bounds, -3.0, 0.0), point)
+        CGRectContainsPoint(CGRectInset(bounds, -SPLIT_HANDLE_REACH.toDouble(), 0.0), point)
 
     override fun sizeThatFits(size: CValue<CGSize>): CValue<CGSize> =
         CGSizeMake(1.0, size.useContents { height })

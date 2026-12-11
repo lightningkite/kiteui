@@ -49,10 +49,10 @@ public class NSplitHandle(context: Context) : View(context) {
         )
     }
 
-    // Takes 1dp of layout, like a separator, but its bounds reach 3dp over both neighbors,
+    // Takes 1dp of layout, like a separator, but its bounds reach over both neighbors,
     // as Android only gives a view the touches inside its bounds.
     override fun layout(l: Int, t: Int, r: Int, b: Int) {
-        val grab = (3 * density).roundToInt()
+        val grab = (SPLIT_HANDLE_REACH * density).roundToInt()
         super.layout(l - grab, t, r + grab, b)
     }
 
