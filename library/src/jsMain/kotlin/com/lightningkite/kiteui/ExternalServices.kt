@@ -46,7 +46,10 @@ public class JsExternalServices(private val ctx: ElementContext) : ExternalServi
         val a = document.createElement("a") as HTMLAnchorElement
         a.href = com.lightningkite.kiteui.fetch(
             url, method = HttpMethod.GET,
-            HttpHeaders("mode" to "cors", "cache" to "no-cache", "Cache-Control" to "no-cache"),
+            headers = HttpHeaders("mode" to "cors", "cache" to "no-cache", "Cache-Control" to "no-cache"),
+            onDownloadProgress = onDownloadProgress?.let { report ->
+                { done, total -> if (total > 0) report(done.toFloat() / total) }
+            },
         ).let { URL.createObjectURL(it.blob()) }
         a.style.display = "none"
         a.download = name

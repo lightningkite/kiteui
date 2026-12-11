@@ -618,7 +618,9 @@ private class NSURLDownloadAndCopyDelegate(
     override fun URLSession(session: NSURLSession, didCreateTask: NSURLSessionTask) {}
 
     override fun URLSession(session: NSURLSession, downloadTask: NSURLSessionDownloadTask, didWriteData: int64_t, totalBytesWritten: int64_t, totalBytesExpectedToWrite: int64_t) {
-        val percent = (totalBytesWritten / totalBytesExpectedToWrite).toFloat()
+        // iOS reports -1 when the server sends no Content-Length.
+        if (totalBytesExpectedToWrite <= 0) return
+        val percent = totalBytesWritten.toFloat() / totalBytesExpectedToWrite
         progressOfTasks[downloadTask]?.progress = percent
         dispatch_async(dispatch_get_main_queue()) {
             onDownloadProgress?.invoke(progressOfTasks.values.map { it.progress }.reduce { acc, progress -> acc + progress } / progressOfTasks.size)
