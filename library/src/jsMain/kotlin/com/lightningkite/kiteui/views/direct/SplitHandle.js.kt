@@ -10,6 +10,7 @@ internal actual fun SplitHandle.followDrags() {
         var lastX: Double? = null
         handle.addEventListener("pointerdown", { event ->
             event as PointerEvent
+            if (event.button.toInt() != 0) return@addEventListener
             lastX = event.clientX.toDouble()
             // captured, so the drag goes on when the pointer moves off the narrow bar faster than it follows.
             handle.setPointerCapture(event.pointerId)

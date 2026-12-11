@@ -57,7 +57,7 @@ class SplitHandleTest {
             val rightStart = IntArray(2).also(rightView::getLocationOnScreen)[0]
             val y = IntArray(2).also(leftView::getLocationOnScreen)[1] + leftView.height / 2f
 
-            // Claude: offsets in dp from the line's 1dp slot, which starts at leftEnd; the grab area is 3dp either side of it.
+            // Offsets in dp from the line's 1dp slot, which starts at leftEnd; the grab area is 3dp either side of it.
             val grabbed = listOf(-6f, -2.5f, -0.5f, 0.5f, 2.5f, 3.5f, 7f).associateWith { dx ->
                 activity.dragged = 0.0
                 val x = leftEnd + dx * density

@@ -296,6 +296,26 @@ object CheatSheet : DocPage {
                             }
                         )
                         example(
+                            name = "splitHandle",
+                            description = "A line between two panes in a row, dragged to resize them.",
+                            code = """
+                        val width = Signal(120.0)
+                        sizeConstraints(height = 6.rem).row {
+                            dynamicSizeConstraints { SizeConstraints(width = width().dp) }.card.text("Sidebar")
+                            splitHandle { onDrag = { width.value = (width.value + it).coerceIn(60.0, 240.0) } }
+                            expanding.card.text("Content")
+                        }
+                    """.trimIndent(),
+                            result = {
+                                val width = Signal(120.0)
+                                sizeConstraints(height = 6.rem).row {
+                                    dynamicSizeConstraints { SizeConstraints(width = width().dp) }.card.text("Sidebar")
+                                    splitHandle { onDrag = { width.value = (width.value + it).coerceIn(60.0, 240.0) } }
+                                    expanding.card.text("Content")
+                                }
+                            }
+                        )
+                        example(
                             name = "space",
                             description = "Creates a thin line in a row or column.",
                             code = """

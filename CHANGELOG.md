@@ -111,6 +111,14 @@
   `HttpFetcher.Platform.fetch(...)` and `HttpFetcher.Platform.webSocket(...)`. `HttpFetcher.intercepted` takes a
   `List`, and `HttpFetcher.Intercepted(fetcher, interceptors)` is the class behind it.
 
+### Views
+
+- **`splitHandle`: a line between two side-by-side panes, dragged to resize them.** It takes 1dp of layout, like
+  a `separator`, but can be grabbed a few dp either side of it. It resizes nothing itself: `onDrag` gets how far
+  the pointer moved, in dp, to add to a pane's width. Animations are off while it's dragged, so the panes keep up
+  with the pointer. For panes split by weight, turn the distance into a share of the panes' widths from
+  `screenRectangle()`, converting it to view units first with `it.dp.viewUnits`.
+
 ### Navigation
 
 - **Showing a page no longer focuses its first field.** `navigatorView` used to request focus on the

@@ -7,7 +7,7 @@ import com.lightningkite.kiteui.views.direct.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** A split handle takes 1px of layout, like a separator, but can be grabbed a few pixels either side of it. */
+/** A split handle takes 1dp of layout, like a separator, but can be grabbed a few dp either side of it. */
 @OptIn(ExperimentalTestApi::class)
 class SplitHandleTest {
     @Test fun bare() = check(wrapped = false)
@@ -27,7 +27,7 @@ class SplitHandleTest {
         }
         val leftEnd = runOnUiThread { left.screenRectangle()!!.right }
         val rightStart = runOnUiThread { right.screenRectangle()!!.left }
-        // Claude: offsets from the line's 1px slot, which starts at leftEnd; the grab area is 3px either side of it.
+        // Offsets in dp from the line's 1dp slot, which starts at leftEnd; the grab area is 3dp either side of it.
         val grabbed = listOf(-6f, -2.5f, -0.5f, 0.5f, 2.5f, 3.5f, 7f).associateWith { dx ->
             val x = leftEnd + dx
             dragged = 0.0
@@ -40,7 +40,7 @@ class SplitHandleTest {
             waitForIdle()
             dragged != 0.0
         }
-        assertEquals(1.0, (rightStart - leftEnd).toDouble(), 0.01, "the handle takes 1px of layout")
+        assertEquals(1.0, rightStart - leftEnd, 0.01, "the handle takes 1dp of layout")
         assertEquals(listOf(false, true, true, true, true, true, false), grabbed.values.toList(), "grabbed at $grabbed")
     }
 }
