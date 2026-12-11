@@ -8,6 +8,7 @@ import android.widget.HorizontalScrollView
 import android.widget.ScrollView
 import androidx.core.view.ScrollingView
 import androidx.core.widget.NestedScrollView
+import com.lightningkite.kiteui.views.direct.TwoWayNestedScrollView
 
 
 /**
@@ -61,6 +62,25 @@ internal fun scrollToView(scrollViewParent: HorizontalScrollView, view: View, sm
         scrollViewParent.smoothScrollTo(childOffset.x.plus(view.width / 2).minus(scrollViewParent.width / 2), 0)
     } else {
         scrollViewParent.scrollTo(childOffset.x.plus(view.width / 2).minus(scrollViewParent.width / 2), 0)
+    }
+}
+
+/**
+ * Used to scroll to the given view, centering it on both axes. An axis that doesn't scroll stays put, since
+ * [TwoWayNestedScrollView.scrollTo] clamps to the content.
+ *
+ * @param scrollViewParent Parent ScrollView
+ * @param view View to which we need to scroll.
+ */
+internal fun scrollToView(scrollViewParent: TwoWayNestedScrollView, view: View, smooth: Boolean) {
+    val childOffset = Point()
+    getDeepChildOffset(scrollViewParent, view.parent, view, childOffset)
+    val x = childOffset.x + view.width / 2 - scrollViewParent.width / 2
+    val y = childOffset.y + view.height / 2 - scrollViewParent.height / 2
+    if (smooth) {
+        scrollViewParent.smoothScrollTo(x, y)
+    } else {
+        scrollViewParent.scrollTo(x, y)
     }
 }
 

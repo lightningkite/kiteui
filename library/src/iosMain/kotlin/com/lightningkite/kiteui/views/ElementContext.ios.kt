@@ -4,9 +4,13 @@ import com.lightningkite.kiteui.Log
 import platform.UIKit.UIApplication
 import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIViewController
+import platform.UIKit.transitionCoordinator
 
 /** Controllers whose [ElementContext.dismissSelf] ran before [ElementContext.present] showed them. */
 private val dismissedBeforePresented = mutableSetOf<UIViewController>()
+
+/** Controllers that [ElementContext.present] dismissed to make room, so their own [ElementContext.dismissSelf] must not dismiss again. */
+private val dismissedByPresent = mutableSetOf<UIViewController>()
 
 public actual class ElementContext(public val controller: UIViewController, parent: ElementContext? = null) : ElementContextCommonCode(parent) {
     public actual fun child(): ElementContext = ElementContext(controller, parent = this)
@@ -49,7 +53,8 @@ public actual class ElementContext(public val controller: UIViewController, pare
         // present() can still be waiting to show it (an overlay waits, and so does anything presented while
         // another controller is leaving), so a dismissal now must stop that instead.
         if (presenting == null) dismissedBeforePresented += controller
-        else presenting.dismissViewControllerAnimated(true) {}
+        // Claude: A second dismiss would wait for present()'s and then dismiss what present() showed instead.
+        else if (!dismissedByPresent.remove(controller)) presenting.dismissViewControllerAnimated(true) {}
     }
     public fun present(vc: UIViewController) {
         // 1. Try to find a valid controller in the ElementContext hierarchy
@@ -75,10 +80,18 @@ public actual class ElementContext(public val controller: UIViewController, pare
             if (dismissedBeforePresented.remove(vc)) return
             host.presentViewController(vc, animated = true, completion = null)
         }
-        if (host.presentedViewController != null) {
-            host.dismissViewControllerAnimated(true) { show() }
-        } else {
-            show()
+        val presented = host.presentedViewController
+        when {
+            presented == null -> show()
+            // Claude: UIKit ignores a dismiss while one is animating and never calls its completion, so wait it out instead.
+            presented.isBeingDismissed() -> host.transitionCoordinator?.animateAlongsideTransition(null) { show() } ?: show()
+            else -> {
+                dismissedByPresent += presented
+                host.dismissViewControllerAnimated(true) {
+                    dismissedByPresent -= presented
+                    show()
+                }
+            }
         }
     }
 
