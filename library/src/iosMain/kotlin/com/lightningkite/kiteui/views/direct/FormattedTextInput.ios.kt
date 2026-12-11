@@ -90,7 +90,7 @@ public actual class FormattedTextInput actual constructor(context: ElementContex
     internal fun updateFont() {
         val alignment = textField.textAlignment
         textField.font = fontAndStyle?.let {
-            it.font.get(it.size.value * preferredScaleFactor(), it.weight.toUIFontWeight(), it.italic)
+            it.font.get(it.size.value, it.weight.toUIFontWeight(), it.italic)
         } ?: UIFont.systemFontOfSize(16.0)
         textField.textAlignment = alignment
     }

@@ -29,9 +29,10 @@ import okhttp3.OkHttpClient
 
 public object AndroidAppContext {
     public lateinit var applicationCtx: Context
-    internal val res: Resources by lazy { applicationCtx.resources }
-    public val density: Float by lazy { res.displayMetrics.density }
-    public val oneRem: Float by lazy { density * 14 }
+    internal val res: Resources get() = applicationCtx.resources
+    public val density: Float get() = res.displayMetrics.density
+    /** Follows the user's font size setting, which therefore scales spacing as well as text. */
+    public val oneRem: Float get() = density * 14 * res.configuration.fontScale
     public var autoCompleteLayoutResource: Int = android.R.layout.simple_list_item_1
     // A seam for host tests, which have neither the Keystore nor real preferences. Read once, when the client is made.
     internal var cookiesStorage: CookiesStorage = nativeCookies

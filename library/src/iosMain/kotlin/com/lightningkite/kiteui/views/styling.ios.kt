@@ -194,8 +194,9 @@ public class CAGradientLayerResizing : CAGradientLayer {
         }
 
         val isContinuous = desiredCornerShape == CornerShape.Continuous
-        // Boost radius when using native squircle — the tighter curve needs a larger value
-        val v = valueOfRadii(desiredCornerRadius) * if (isContinuous) 3.0 else 1.0
+        // No radius boost, unlike web's `corner-shape: squircle`: Core Animation's continuous curve already
+        // renders at about the size of a circular one with the same radius.
+        val v = valueOfRadii(desiredCornerRadius)
         val curve = if (isContinuous) kCACornerCurveContinuous else kCACornerCurveCircular
         if (desiredCornerRadius is CornerRadii.PerCorner) {
            applyPerCornerRadii(desiredCornerRadius as CornerRadii.PerCorner, v)

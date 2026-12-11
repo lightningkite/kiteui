@@ -14,11 +14,14 @@ public actual typealias DimensionRaw = Double
 
 public var remMultiplier: Double = 1.0
 
+/** Follows the user's Dynamic Type setting, which therefore scales spacing as well as text. */
+public val oneRem: Double get() = UIFontMetrics.defaultMetrics.scaledValueForValue(UIFont.systemFontSize) * remMultiplier
+
 @Suppress("NOTHING_TO_INLINE") public actual inline val Int.rem: Dimension
-    get() = Dimension(this.toDouble() * UIFont.systemFontSize * remMultiplier)
+    get() = Dimension(this.toDouble() * oneRem)
 
 @Suppress("NOTHING_TO_INLINE") public actual inline val Double.rem: Dimension
-    get() = Dimension(this * UIFont.systemFontSize * remMultiplier)
+    get() = Dimension(this * oneRem)
 
 @Suppress("NOTHING_TO_INLINE") public actual inline val Int.dp: Dimension
     get() = Dimension(this.toDouble())
