@@ -16,6 +16,7 @@ import platform.UIKit.UIGestureRecognizerStateBegan
 import platform.UIKit.UIGestureRecognizerStateChanged
 import platform.UIKit.UIPanGestureRecognizer
 import platform.UIKit.UIView
+import platform.UIKit.accessibilityLabel
 import platform.darwin.NSObject
 import platform.darwin.sel_registerName
 
