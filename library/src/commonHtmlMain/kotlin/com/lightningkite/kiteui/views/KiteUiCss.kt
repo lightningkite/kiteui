@@ -230,8 +230,6 @@ public class KiteUiCss(
                 box-sizing: border-box;
                 line-height: unset;
                 --parentPadding: 0px;
-                scrollbar-color: rgb(153, 153, 153) rgba(0, 0, 0, 0);
-                scrollbar-width: thin;
                 scrollbar-gutter: auto;
                 flex-shrink: 0;
                 max-width: calc(100%);
@@ -322,6 +320,17 @@ public class KiteUiCss(
 
             .kui::-webkit-scrollbar {
                 background: none;
+                width: 8px;
+                height: 8px;
+            }
+
+            /* Chrome ignores the ::-webkit-scrollbar rules above, and draws its arrowed scroll bar, wherever
+               scrollbar-color or scrollbar-width is set, so only a browser without them gets those. */
+            @supports not selector(::-webkit-scrollbar) {
+                .kui {
+                    scrollbar-color: rgb(153, 153, 153) rgba(0, 0, 0, 0);
+                    scrollbar-width: thin;
+                }
             }
 
             .kui.scroll-horizontal {
@@ -567,14 +576,16 @@ public class KiteUiCss(
                CSS padding entirely. Resetting appearance makes it a styleable box so our themed
                --padding is honored. Removing the native appearance also drops the native chevron,
                so we redraw one with two gradients in currentColor (gradients honor currentColor,
-               unlike background-image SVGs) so it always matches the themed text color. */
+               unlike background-image SVGs) so it always matches the themed text color.
+               A theme with a solid background sets background-image: none with a more specific
+               selector, hence !important. */
             select.kui {
                 -webkit-appearance: none;
                 -moz-appearance: none;
                 appearance: none;
                 background-image:
                     linear-gradient(45deg, transparent 50%, currentColor 50%),
-                    linear-gradient(135deg, currentColor 50%, transparent 50%);
+                    linear-gradient(135deg, currentColor 50%, transparent 50%) !important;
                 background-position:
                     right 0.9em top 55%,
                     right 0.5em top 55%;
@@ -703,7 +714,7 @@ public class KiteUiCss(
               /* easy way to plop the elements on top of each other and have them both sized based on the tallest one's height */
               display: grid;
               position: relative;
-              overflow-y: scroll;
+              overflow-y: auto;
             }
             .textarea-container::after {
               /* Note the weird space! Needed to preventy jumpy behavior */
