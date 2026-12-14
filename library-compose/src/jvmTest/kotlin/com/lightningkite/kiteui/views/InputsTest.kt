@@ -7,6 +7,7 @@ import androidx.compose.ui.text.TextRange
 import com.lightningkite.kiteui.models.*
 import com.lightningkite.kiteui.reactive.Action
 import com.lightningkite.kiteui.views.direct.*
+import com.lightningkite.kiteui.views.l2.overlayFrame
 import com.lightningkite.reactive.context.*
 import com.lightningkite.reactive.core.*
 import kotlinx.coroutines.runBlocking
@@ -211,6 +212,51 @@ class InputsTest {
         awaitText(0, "1999-12-31")
         awaitText(1, "23:05")
         awaitText(2, "")
+    }
+
+    @Test
+    fun dateFieldsPickFromACalendar() = runKiteUiTest {
+        val date = Signal<LocalDate?>(LocalDate(2024, 6, 1))
+        val dateTime = Signal<LocalDateTime?>(LocalDateTime(2024, 6, 1, 17, 45))
+        showKiteUi {
+            frame {
+            context.overlayFrame = this
+            col {
+                fieldTheme.localDateField {
+                    range = LocalDate(2024, 1, 1)..LocalDate(2024, 7, 10)
+                    content bind date
+                }
+                fieldTheme.localDateTimeField { content bind dateTime }
+                text("Elsewhere")
+            }
+            }
+        }
+        onAllNodesWithContentDescription("Pick a date")[0].performClick()
+        waitForIdle()
+        onNodeWithText("June 2024").assertExists()
+        saveScreenshot(onRoot().captureToImage(), "date-picker-open")
+        onNodeWithContentDescription("Next month").performClick()
+        waitForIdle()
+        onNodeWithText("July 2024").assertExists()
+        // Days past the range can't be picked.
+        onNodeWithText("11").assertIsNotEnabled()
+        onNodeWithText("4").performClick()
+        awaitValue(date, LocalDate(2024, 7, 4))
+        awaitText(0, "2024-07-04")
+        onNodeWithText("July 2024").assertDoesNotExist()
+
+        // Picking a day keeps the time, and the picker stays open for the time to be typed.
+        onAllNodesWithContentDescription("Pick a date")[1].performClick()
+        waitForIdle()
+        onNodeWithText("20").performClick()
+        awaitValue(dateTime, LocalDateTime(2024, 6, 20, 17, 45))
+        field(2).performTextClearance()
+        field(2).performTextInput("0915")
+        awaitValue(dateTime, LocalDateTime(2024, 6, 20, 9, 15))
+        onNodeWithText("Elsewhere").performClick()
+        waitForIdle()
+        onNodeWithText("June 2024").assertDoesNotExist()
+        awaitText(1, "2024-06-20 09:15")
     }
 
     // Like the web's text-transform: fields, hints and selects show their text in capitals, and a field's value

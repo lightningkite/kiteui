@@ -1,6 +1,13 @@
 package com.lightningkite.kiteui.views.direct
 
+import com.lightningkite.kiteui.models.PopoverPreferredDirection
 import com.lightningkite.kiteui.models.TextFormat
+import com.lightningkite.kiteui.views.fieldTheme
+import com.lightningkite.reactive.lensing.lens
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import kotlin.time.Clock
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -29,10 +36,9 @@ import com.lightningkite.reactive.core.MutableReactiveValue
 import com.lightningkite.reactive.core.Signal
 import kotlinx.datetime.LocalDateTime
 
-// Typed as yyyy-mm-dd hh:mm (24-hour); like the web's datetime-local input, content stays null until the text is a
-// whole, valid date and time.
-// TODO: Compose backend: a picker.  The web's native input opens a month-grid calendar beside hour and minute
-//  columns from an icon at the field's end, with values outside range disabled; build it on openPopover.
+// Typed as yyyy-mm-dd hh:mm (24-hour), or picked from a calendar and time field opened by the icon at the field's end;
+// like the web's datetime-local input, content stays null until the text is a whole, valid date and time.
+// TODO: Compose backend: hour and minute columns in the picker, as in the web's, rather than a typed time.
 public actual class LocalDateTimeField actual constructor(context: ElementContext) : NativeElementWithAction(context) {
     override val driverValue: String? get() = localDateTimeDriverValue()
     override val driverActions: AiDriver.Actions get() = super.driverActions + localDateTimeDriverActions()
@@ -42,6 +48,32 @@ public actual class LocalDateTimeField actual constructor(context: ElementContex
     public actual var range: ClosedRange<LocalDateTime>? = null
 
     private var field by mutableStateOf(TextFieldValue(""))
+    private val picker = AnchoredPopover(source = this, anchor = this)
+
+    // The picker stays open while the time is typed, so picking a day doesn't close it.
+    private fun openPicker() {
+        // The popover's builder is a DSL scope of its own, so it can't reach this element's members.
+        val content = this.content
+        val range = this.range
+        picker.open(PopoverPreferredDirection.belowLeft) {
+            col {
+                val days = range?.let { it.start.date..it.endInclusive.date }
+                val date = content.lens(
+                    get = { it?.date },
+                    modify = { old, day -> if (day == null) old else LocalDateTime(day, old?.time ?: LocalTime(0, 0)) },
+                )
+                calendar(date, days) {}
+                fieldTheme.localTimeField {
+                    this.content bind content.lens(
+                        get = { it?.time },
+                        // A partly typed time is null, which leaves the value as it was.
+                        modify = { old, time -> if (time == null) old else LocalDateTime(old?.date ?: today(), time) },
+                    )
+                }
+            }
+        }
+        picker.block()
+    }
 
     private fun parse(text: String): LocalDateTime? =
         if (text.length == 16) try { LocalDateTime.parse(text.replace(' ', 'T')) } catch (e: IllegalArgumentException) { null } else null
@@ -76,7 +108,7 @@ public actual class LocalDateTimeField actual constructor(context: ElementContex
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = if (action != null) ImeAction.Done else ImeAction.Default),
             keyboardActions = KeyboardActions(onDone = { action?.startAction(this@LocalDateTimeField) }),
             decorationBox = { inner ->
-                SingleLineDecoration(theme.font) {
+                PickerDecoration(theme, enabled && takesInput, ::openPicker) {
                     if (field.text.isEmpty()) BasicText(theme.font.cased("yyyy-mm-dd hh:mm"), style = style.copy(color = theme.hintColor))
                     inner()
                 }
@@ -97,3 +129,5 @@ private val dateTimeFormat = TextFormat(Char::isDigit) { digits ->
         }
     }
 }
+
+private fun today() = Clock.System.todayIn(TimeZone.currentSystemDefault())
