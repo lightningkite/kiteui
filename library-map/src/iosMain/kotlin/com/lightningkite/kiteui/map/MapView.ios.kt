@@ -31,8 +31,23 @@ actual class MapView actual constructor(
 
     internal actual val preInit = PreInit()
 
-    internal val mlnMapView: MLNMapView = MLNMapView()
+    internal val mlnMapView: MLNMapView = SizeReportingMLNMapView { runPendingCameraChanges() }
     override val native: UIView get() = mlnMapView
+
+    private val pendingCameraChanges = ArrayList<() -> Unit>()
+
+    private fun whenSized(change: () -> Unit) {
+        val hasSize = mlnMapView.bounds.useContents { size.width > 0.0 && size.height > 0.0 }
+        if (hasSize && pendingCameraChanges.isEmpty()) change()
+        else pendingCameraChanges += change
+    }
+
+    private fun runPendingCameraChanges() {
+        if (pendingCameraChanges.isEmpty()) return
+        val changes = pendingCameraChanges.toList()
+        pendingCameraChanges.clear()
+        changes.forEach { it() }
+    }
 
     private var isStyleLoaded = false
     internal val clickListeners = ArrayList<(where: GeoCoordinate) -> Unit>()
@@ -108,11 +123,11 @@ actual class MapView actual constructor(
     actual val camera = object : Camera {
         override var center: GeoCoordinate
             get() = mlnMapView.centerCoordinate.toGeoCoordinate()
-            set(value) = mlnMapView.setCenterCoordinate(value.toCLCoordinate(), animated = false)
+            set(value) = whenSized { mlnMapView.setCenterCoordinate(value.toCLCoordinate(), animated = false) }
 
         override var zoom: Double
             get() = mlnMapView.zoomLevel
-            set(value) = mlnMapView.setZoomLevel(value, animated = false)
+            set(value) = whenSized { mlnMapView.setZoomLevel(value, animated = false) }
 
         override var minZoom: Double?
             get() = mlnMapView.minimumZoomLevel
@@ -124,7 +139,7 @@ actual class MapView actual constructor(
 
         override var bearing: Double
             get() = mlnMapView.direction
-            set(value) = mlnMapView.setDirection(value, animated = false)
+            set(value) = whenSized { mlnMapView.setDirection(value, animated = false) }
 
         override var padding: Camera.Padding
             get() = mlnMapView.contentInset.useContents {
@@ -134,7 +149,7 @@ actual class MapView actual constructor(
 
         override var pitch: Double
             get() = mlnMapView.camera.pitch
-            set(value) {
+            set(value) = whenSized {
                 val cam = mlnMapView.camera
                 cam.pitch = value
                 mlnMapView.setCamera(cam, animated = false)
@@ -148,7 +163,7 @@ actual class MapView actual constructor(
             get() = mlnMapView.maximumPitch
             set(value) { mlnMapView.maximumPitch = value ?: 60.0 }
 
-        override fun ease(animateTo: Camera.AnimateTo) {
+        override fun ease(animateTo: Camera.AnimateTo) = whenSized {
             mlnMapView.setCamera(
                 animateTo.toMLNCamera(),
                 withDuration = animateTo.duration.inWholeMilliseconds / 1000.0,
@@ -157,7 +172,7 @@ actual class MapView actual constructor(
             )
         }
 
-        override fun fly(animateTo: Camera.AnimateTo) {
+        override fun fly(animateTo: Camera.AnimateTo) = whenSized {
             mlnMapView.flyToCamera(
                 animateTo.toMLNCamera(),
                 withDuration = animateTo.duration.inWholeMilliseconds / 1000.0,
@@ -269,6 +284,13 @@ actual class MapView actual constructor(
         mlnMapView.addGestureRecognizer(tapRecognizer)
 
         onRemove { mlnMapView.delegate = null }
+    }
+}
+
+private class SizeReportingMLNMapView(val onLaidOutWithSize: () -> Unit) : MLNMapView(CGRectZero.readValue()) {
+    override fun layoutSubviews() {
+        super.layoutSubviews()
+        if (bounds.useContents { size.width > 0.0 && size.height > 0.0 }) onLaidOutWithSize()
     }
 }
 
