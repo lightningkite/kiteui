@@ -111,6 +111,41 @@
   `HttpFetcher.Platform.fetch(...)` and `HttpFetcher.Platform.webSocket(...)`. `HttpFetcher.intercepted` takes a
   `List`, and `HttpFetcher.Intercepted(fetcher, interceptors)` is the class behind it.
 
+### Tables
+
+- **New `table`, `tableWindowed` and `tableWithSticky` in `views.l2`, all `@ExperimentalKiteUi`** (as are
+  `TableColumn`, `TableRowContainer`, `linkTo` and the table semantics). Each takes the data and a list of
+  `TableColumn`s (`TableColumn.text` or `TableColumn.custom`, sized by weight or fixed width); the columns may be a
+  `Reactive` list, so they can be added, removed or reordered.
+  - A `TableColumn` has a `name` and three view slots, `header`, `footer` and `render` (the cell, given the row), each
+    an `ElementWriter.CanAddAlignment` lambda drawing into a cell the table sizes. Content that doesn't place itself
+    spans the cell and is centered vertically; a slot places it with an alignment modifier, such as `atTop.text { }`.
+    Without a `header`, the header shows the `name`.
+  - `TableColumn.text(name, weight or dimension, align, footer) { row -> text }` shows text in the header, the cells
+    and, when `footer` is given, the footer, all aligned by `align` (`Align.End` for numbers).
+  - When any column has a footer, every kind of table shows a footer row, with an empty cell under a column without
+    one.
+  - Below `stackedBelow` (40rem), `table` and `tableWindowed` hide the header and show each row as label/value pairs;
+    the footers follow the rows the same way, listing only the columns that have one.
+  - `tableWindowed` is built on `windowedList`, so it renders only the rows near the screen. It takes an `id` for each
+    item and calls `onLastVisible` as the last rendered row changes, for paging. It needs a bounded height. When every
+    column has a fixed width and they don't fit, it scrolls sideways.
+  - On the web, `windowedList` keeps its children in KiteUI in the same order as on the page as it reuses cells, so it
+    no longer logs "WARNING: Child order inconsistency" hundreds of times as it loads and scrolls.
+  - `tableWithSticky` pins its `stickyColumns` while the rest scroll sideways.
+  - `rowContainer = linkTo { ItemPage(it.id) }` makes each row a link; `rowTheme` themes a row by its item.
+  - Styled by `TableSemantic`, `TableHeaderSemantic`, `TableRowSemantic`, `TableCellSemantic` and
+    `TableFooterSemantic`, which derive from the theme by default.
+- `ExperimentalKiteUi` can mark a typealias.
+
+### Forms
+
+- **New `field(label, validate) { }` and `field(validate) { }` in `views.l2`**, beside `field(label) { }`. They show the
+  `IssueTracking`'s issues under the input, and its invalid theme, once the user has tried to submit the form.
+- **New `ElementContext.submitAttempted`**, a `Signal<Boolean>`. A form's screen sets it at its top
+  (`context.submitAttempted = Signal(false)`) and sets it to `true` when Save is clicked; everything inside that screen
+  shares it, and nothing outside. Issues don't yet also show once a field is left, as that needs a focus-lost hook.
+
 ### Navigation
 
 - **Showing a page no longer focuses its first field.** `navigatorView` used to request focus on the
@@ -123,6 +158,10 @@
   follows the navigation without keyboard focus moving. Each platform uses its own idiom: DOM focus
   on the container on web (via `tabindex="-1"`), a screen-changed notification on iOS, and an
   accessibility pane title - taken from `Page.title` - on Android.
+
+- **The browser's back button now respects `CanBlockBack` on web.** It used to swap pages without asking the
+  current page, so `onNavigateAwayAttempt()` only guarded in-app navigation and closing the tab. Now a page
+  that refuses gets the same "leave this page?" confirmation, and staying puts its URL back.
 
 ### HTTP
 

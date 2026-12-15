@@ -1,6 +1,7 @@
 package com.lightningkite.kiteui.views
 
 import com.lightningkite.kiteui.LogLevel
+import com.lightningkite.kiteui.reactive.AppState
 import kotlin.random.Random
 
 public actual class ElementContext(
@@ -14,7 +15,7 @@ public actual class ElementContext(
 
     public actual fun child(): ElementContext = ElementContext(basePath, dynamicCss, kiteUiCss, this)
 
-    public actual val darkMode: Boolean? get() = null
+    public actual val darkMode: Boolean? get() = AppState.systemDarkMode.value
 
     override fun toString(): String = "RContext@$id"
     public actual var immersiveMode: Boolean = false
