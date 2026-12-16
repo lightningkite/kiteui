@@ -41,6 +41,7 @@ public expect class ElementContext: ElementContextCommonCode {
      *
      * On web and desktop it's [com.lightningkite.kiteui.reactive.AppState.systemDarkMode]; Android and iOS read this context's own setting.
      */
+    @Deprecated("Use com.lightningkite.kiteui.reactive.AppState.systemDarkMode")
     public val darkMode: Boolean?
 
     /**

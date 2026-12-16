@@ -69,7 +69,7 @@ public actual class TextView actual constructor(context: ElementContext) : Nativ
         if (originalHtml == null) {
             val alignment = label.textAlignment
             label.font = fontAndStyle?.let {
-                it.font.get(it.size.value * preferredScaleFactor(), it.weight.toUIFontWeight(), it.italic)
+                it.font.get(it.size.value, it.weight.toUIFontWeight(), it.italic)
             } ?: UIFont.systemFontOfSize(12.0)
             label.textAlignment = alignment
             label.attributedText = NSAttributedString.create(content, mapOf(
@@ -97,7 +97,7 @@ public actual class TextView actual constructor(context: ElementContext) : Nativ
                 val sizeRatio = attrFont.pointSize / 12.0
                 val scaled = fontAndStyle?.let {
                     it.font.get(
-                        (it.size * sizeRatio).value * preferredScaleFactor(),
+                        (it.size * sizeRatio).value,
                         weightNum ?: if (bold) UIFontWeightBold else UIFontWeightSemibold,
                         italic
                     )
@@ -146,22 +146,4 @@ public actual class TextView actual constructor(context: ElementContext) : Nativ
         updateFont()
         native.linkSetup(html.contains("<a"))
     }
-}
-
-// Calculated from font sizes shown at https://developer.apple.com/design/human-interface-guidelines/typography#Specifications
-private val dynamicTypeScaleFactors = mapOf(
-    UIContentSizeCategoryUnspecified to 1.0,
-    UIContentSizeCategoryExtraSmall to 0.87,
-    UIContentSizeCategorySmall to 0.91,
-    UIContentSizeCategoryMedium to 0.95,
-    UIContentSizeCategoryLarge to 1.0,
-    UIContentSizeCategoryExtraLarge to 1.21,
-    UIContentSizeCategoryExtraExtraLarge to 1.31,
-    UIContentSizeCategoryExtraExtraExtraLarge to 1.42,
-)
-internal const val ENABLE_DYNAMIC_TYPE: Boolean = true
-internal fun preferredScaleFactor(): Double = if (ENABLE_DYNAMIC_TYPE) {
-    dynamicTypeScaleFactors[UIApplication.sharedApplication.preferredContentSizeCategory] ?: 1.0
-} else {
-    1.0
 }
