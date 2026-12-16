@@ -169,6 +169,11 @@ public inline fun ElementWriter.separator(setup: Separator.() -> Unit = {}): Sep
     return write(Separator(context), setup)
 }
 
+public inline fun ElementWriter.splitHandle(setup: SplitHandle.() -> Unit = {}): SplitHandle {
+    contract { callsInPlace(setup, InvocationKind.EXACTLY_ONCE) }
+    return write(SplitHandle(context), setup)
+}
+
 public inline fun ElementWriter.space(setup: Space.() -> Unit = {}): Space {
     contract { callsInPlace(setup, InvocationKind.EXACTLY_ONCE) }
     return write(Space(context), setup)
