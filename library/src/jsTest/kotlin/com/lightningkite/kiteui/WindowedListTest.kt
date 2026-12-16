@@ -10,10 +10,12 @@ import com.lightningkite.kiteui.models.Theme
 import com.lightningkite.kiteui.models.override
 import com.lightningkite.kiteui.models.px
 import com.lightningkite.kiteui.views.ElementContext
+import com.lightningkite.kiteui.views.native
 import com.lightningkite.kiteui.views.direct.TextView
 import com.lightningkite.kiteui.views.direct.col
 import com.lightningkite.kiteui.views.direct.sizeConstraints
 import com.lightningkite.kiteui.views.direct.text
+import com.lightningkite.kiteui.views.l2.FlowWindowedList
 import com.lightningkite.kiteui.views.l2.Recycler2
 import com.lightningkite.kiteui.views.l2.Recycler2WindowedList
 import com.lightningkite.kiteui.views.l2.WindowedList
@@ -195,5 +197,26 @@ abstract class WindowedListScenarios(private val makeList: ElementContext.() -> 
     }
 }
 
-class FlowWindowedListTest : WindowedListScenarios({ platformWindowedList(this) })
+class FlowWindowedListTest : WindowedListScenarios({ platformWindowedList(this) }) {
+    @Test
+    fun childrenStayInDomOrder() = GlobalScope.promise {
+        lateinit var list: FlowWindowedList
+        root(Theme(id = "unitTest")) {
+            col {
+                sizeConstraints(width = 300.px, height = 300.px).write(FlowWindowedList(context)) {
+                    list = this
+                    children(Signal((0..199).toList()), id = { it }) { item -> text { ::content { "row ${item()}" } } }
+                }
+            }
+        }
+        delay(300)
+        list.scrollToIndex(150, Align.Start, animate = false)
+        delay(300)
+        list.scrollToIndex(20, Align.Start, animate = false)
+        delay(300)
+        val dom = list.native.element!!.children
+        val domIndexes = list.children.map { child -> (0 until dom.length).indexOfFirst { dom.item(it) === child.native.element } }
+        assertEquals((0 until dom.length).toList(), domIndexes)
+    }
+}
 class Recycler2WindowedListTest : WindowedListScenarios({ Recycler2WindowedList(Recycler2(this)) })

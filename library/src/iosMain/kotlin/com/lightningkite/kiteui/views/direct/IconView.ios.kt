@@ -13,8 +13,6 @@ import com.lightningkite.readable.*
 import kotlin.math.min
 import kotlinx.cinterop.*
 import platform.CoreGraphics.*
-import platform.Foundation.NSNotificationCenter
-import platform.Foundation.NSOperationQueue
 import platform.QuartzCore.CALayer
 import platform.QuartzCore.CATransform3DMakeScale
 import platform.UIKit.*
@@ -45,11 +43,6 @@ public actual class IconView actual constructor(context: ElementContext): Native
 public actual class NIconView(): NView(CGRectMake(0.0,0.0,0.0,0.0)), UIViewWithSpacingRulesProtocol {
     init {
         userInteractionEnabled = false
-        if (ENABLE_DYNAMIC_TYPE) {
-            NSNotificationCenter.defaultCenter.addObserverForName(UIContentSizeCategoryDidChangeNotification, null, NSOperationQueue.mainQueue) {
-                informParentOfSizeChange()
-            }
-        }
     }
 
     internal val spacingOverride: Signal<Dimension?> = Signal<Dimension?>(null)
@@ -98,10 +91,9 @@ public actual class NIconView(): NView(CGRectMake(0.0,0.0,0.0,0.0)), UIViewWithS
 
     override fun sizeThatFits(size: CValue<CGSize>): CValue<CGSize> {
         val padding = (extensionPadding ?: Edges.ZERO).plus(extensionSafeInsetPadding ?: Edges.ZERO)
-        val scaleFactor = preferredScaleFactor()
         return CGSizeMake(
-            icon?.width?.value?.let { it * scaleFactor + padding.horizontalSum.value } ?: 0.0,
-            icon?.height?.value?.let { it * scaleFactor + padding.verticalSum.value } ?: 0.0
+            icon?.width?.value?.let { it + padding.horizontalSum.value } ?: 0.0,
+            icon?.height?.value?.let { it + padding.verticalSum.value } ?: 0.0
         )
     }
 

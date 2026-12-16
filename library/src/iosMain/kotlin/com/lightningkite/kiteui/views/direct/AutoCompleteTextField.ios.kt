@@ -40,7 +40,7 @@ public actual class AutoCompleteTextField actual constructor(context: ElementCon
         val textSize = textSize
         val alignment = textField.textAlignment
         textField.font = fontAndStyle?.let {
-            it.font.get(textSize.value * preferredScaleFactor(), it.weight.toUIFontWeight(), it.italic)
+            it.font.get(textSize.value, it.weight.toUIFontWeight(), it.italic)
         } ?: UIFont.systemFontOfSize(textSize.value)
         textField.textAlignment = alignment
     }

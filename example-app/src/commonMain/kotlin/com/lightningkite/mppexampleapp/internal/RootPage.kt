@@ -112,6 +112,7 @@ object RootPage : Page {
                 linkPage { R2VPPage }
                 linkPage { Recycler2PullToRefreshTest }
                 linkPage { LazyLoadingTestPage }
+                linkPage { TablePage }
 
 
                 sectionLabel("Media")
