@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -170,11 +171,16 @@ public class KiteUiRoot(
     }
 }
 
-/** Runs a KiteUI app in a desktop window until the window is closed. */
+/**
+ * Runs a KiteUI app in a desktop window until the window is closed.
+ *
+ * [icon] is the window's icon, which Windows and Linux show in the taskbar; without one they show Java's.
+ */
 public fun kiteUiWindow(
     appId: String,
     title: String,
     theme: ReactiveContext.() -> Theme,
+    icon: Painter? = null,
     app: ViewWriter.() -> Unit,
 ) {
     // Elements must be created on the main (Swing event) thread.
@@ -189,6 +195,7 @@ public fun kiteUiWindow(
                 }
             },
             title = title,
+            icon = icon,
             onKeyEvent = root::onKeyEvent,
         ) {
             val focused = LocalWindowInfo.current.isWindowFocused
