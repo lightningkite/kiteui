@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.views.direct
 
+import com.lightningkite.kiteui.models.PopoverPreferredDirection
 import com.lightningkite.kiteui.models.TextFormat
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -29,9 +30,9 @@ import com.lightningkite.reactive.core.MutableReactiveValue
 import com.lightningkite.reactive.core.Signal
 import kotlinx.datetime.LocalDate
 
-// Typed as yyyy-mm-dd; like the web's date input, content stays null until the text is a whole, valid date.
-// TODO: Compose backend: a picker.  The web's native input opens a month-grid calendar from an icon at the
-//  field's end, with days outside range disabled; build it on openPopover, with arrow keys moving the day.
+// Typed as yyyy-mm-dd, or picked from a calendar opened by the icon at the field's end; like the web's date input,
+// content stays null until the text is a whole, valid date.
+// TODO: Compose backend: arrow keys moving the calendar's day, as in the web's picker.
 public actual class LocalDateField actual constructor(context: ElementContext) : NativeElementWithAction(context) {
     override val driverValue: String? get() = localDateDriverValue()
     override val driverActions: AiDriver.Actions get() = super.driverActions + localDateDriverActions()
@@ -41,6 +42,17 @@ public actual class LocalDateField actual constructor(context: ElementContext) :
     public actual var range: ClosedRange<LocalDate>? = null
 
     private var field by mutableStateOf(TextFieldValue(""))
+    private val picker = AnchoredPopover(source = this, anchor = this)
+
+    private fun openPicker() {
+        // The popover's builder is a DSL scope of its own, so it can't reach this element's members.
+        val content = this.content
+        val range = this.range
+        picker.open(PopoverPreferredDirection.belowLeft) {
+            calendar(content, range) { this@LocalDateField.picker.close() }
+        }
+        picker.block()
+    }
 
     private fun parse(text: String): LocalDate? =
         if (text.length == 10) try { LocalDate.parse(text) } catch (e: IllegalArgumentException) { null } else null
@@ -74,7 +86,7 @@ public actual class LocalDateField actual constructor(context: ElementContext) :
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = if (action != null) ImeAction.Done else ImeAction.Default),
             keyboardActions = KeyboardActions(onDone = { action?.startAction(this@LocalDateField) }),
             decorationBox = { inner ->
-                SingleLineDecoration(theme.font) {
+                PickerDecoration(theme, enabled && takesInput, ::openPicker) {
                     if (field.text.isEmpty()) BasicText(theme.font.cased("yyyy-mm-dd"), style = style.copy(color = theme.hintColor))
                     inner()
                 }
