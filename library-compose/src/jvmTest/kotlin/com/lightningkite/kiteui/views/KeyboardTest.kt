@@ -5,7 +5,9 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.test.*
+import com.lightningkite.kiteui.Platform
 import com.lightningkite.kiteui.models.*
+import com.lightningkite.kiteui.probablyAppleUser
 import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.navigation.PageNavigator
 import com.lightningkite.kiteui.navigation.Routes
@@ -153,5 +155,18 @@ class KeyboardTest {
         onNode(isFocused()).performKeyInput { pressKey(Key.A) }
         waitForIdle()
         assertEquals(listOf("down ${KeyCodes.letter('a')}", "up ${KeyCodes.letter('a')}"), events)
+    }
+
+    @Test
+    fun labelsShortcuts() {
+        if (Platform.probablyAppleUser) {
+            assertEquals("⇧⌘W", keyCode { Command + Shift + it.letter('w') }.label)
+            assertEquals("⌃⌥←", keyCode { Ctrl + Alt + it.left }.label)
+        } else {
+            assertEquals("Ctrl+Shift+W", keyCode { Command + Shift + it.letter('w') }.label)
+            assertEquals("Ctrl+Alt+←", keyCode { Ctrl + Alt + it.left }.label)
+        }
+        assertEquals("7", KeyCodeWithModifiers(KeyCodes.num(7)).label)
+        assertEquals("Enter", KeyCodeWithModifiers(KeyCodes.enter).label)
     }
 }
