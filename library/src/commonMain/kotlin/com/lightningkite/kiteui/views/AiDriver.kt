@@ -112,7 +112,7 @@ public object AiDriver {
                 val typeToData = (1 until parts.size step 2).associate { parts[it] to parts[it + 1] }
                 val dragData = DragData(label, typeToData)
                 val delegate = element.dropTargetDelegate ?: throw DriverActionException("no drop target found on this view or ancestors")
-                val event = DragEvent(dragData, 0.0, 0.0)
+                val event = DragEvent(dragData, 0.0, 0.0, 0.0)
                 delegate.enter(event)
                 val result = delegate.drop(event)
                 delegate.end(event)

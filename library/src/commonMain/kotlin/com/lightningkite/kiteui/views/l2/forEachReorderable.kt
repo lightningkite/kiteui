@@ -31,8 +31,11 @@ public class DragDropReordering(
         )
     }
 
-    public fun encode(index: Int): DragData = DragData("Source Index", mimeType, index.toString())
-    public fun decode(data: DragData): Int? = data[mimeType]?.toInt()
+    // The index is in the type, not only the value: browsers hide a drag's values until the drop, but not its
+    //  types, and dragging over a row needs the index to show where the row would land.
+    public fun encode(index: Int): DragData = DragData("Source Index", "$mimeType;index=$index", index.toString())
+    public fun decode(data: DragData): Int? =
+        data.typeToData.keys.firstNotNullOfOrNull { it.removePrefix("$mimeType;index=").takeIf { i -> i != it }?.toIntOrNull() }
 
     public data class Move(val start: Int, val end: Int) {
         public fun <T> reorder(list: List<T>): List<T> =
@@ -45,33 +48,51 @@ public class DragDropReordering(
 
     public val willMove: Signal<Move?> = Signal<Move?>(null)
 
+    // The row the pointer is over: on the web, the next row's enter comes before this one's exit.
+    private var aimedBy: Delegate? = null
+
     public inner class Delegate(public val index: Reactive<Int>) : DropTargetDelegate {
-        override fun enter(event: DragEvent): Boolean =
-            decode(event.data)
-                ?.let { source ->
-                    index.state.handle(
-                        success = { willMove.value = Move(source, it); true },
-                        exception = { Log.warn("forEachReorderable: exception reading drop target index"); false },
-                        notReady = { Log.warn("forEachReorderable: drop target index not ready"); false }
-                    )
-                }
-                ?: false
+        /** Returns the move a drop at [event] makes: to the gap above or below this row, whichever is closer. */
+        private fun moveFor(event: DragEvent): Move? {
+            val source = decode(event.data) ?: return null
+            val target = index.state.handle(
+                success = { it },
+                exception = { Log.warn("forEachReorderable: exception reading drop target index"); null },
+                notReady = { Log.warn("forEachReorderable: drop target index not ready"); null }
+            ) ?: return null
+            val gap = if (event.yInView > event.viewHeight / 2) target + 1 else target
+            // The gaps on either side of the dragged row are where it already is.
+            return Move(source, if (gap > source) gap - 1 else gap)
+        }
+
+        override fun enter(event: DragEvent): Boolean = over(event)
+
+        override fun over(event: DragEvent): Boolean {
+            willMove.value = moveFor(event) ?: return false
+            aimedBy = this
+            return true
+        }
+
+        // Off the rows, a drop goes nowhere, so the line shouldn't say otherwise.
+        override fun exit(event: DragEvent): Boolean {
+            if (aimedBy === this) {
+                willMove.value = null
+                aimedBy = null
+            }
+            return true
+        }
 
         override fun end(event: DragEvent): Boolean {
             willMove.value = null
             return true
         }
 
-        override fun drop(event: DragEvent): Boolean =
-            decode(event.data)
-                ?.let { sourceIdx ->
-                    scope.launch {
-                        reorder(Move(sourceIdx, index()))
-                    }
-                    willMove.value = null
-                    true
-                }
-                ?: false
+        override fun drop(event: DragEvent): Boolean {
+            val move = moveFor(event) ?: return false
+            willMove.value = null
+            scope.launch { reorder(move) }
+            return true
+        }
     }
 }
 
@@ -110,7 +131,7 @@ internal fun <T> ContainerElement.renderReorderableList(
                 ::visible shown@{
                     val move = handler.willMove() ?: return@shown false
                     val i = idx()
-                    move.end == i && move.start >= i
+                    move.end == i && move.start > i
                 }
             }.separator(item)
 
@@ -200,7 +221,7 @@ public class RecyclerReorderable<T, ID>(
                     ::visible shown@{
                         val move = handler.willMove() ?: return@shown false
                         val i = index()
-                        move.end == i && move.start >= i
+                        move.end == i && move.start > i
                     }
                 }.separator(data)
 

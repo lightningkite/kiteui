@@ -500,17 +500,21 @@ public actual fun NativeElement.nativeSetDragData(data: DragData?) {
 }
 
 public actual fun NativeElement.nativeOnDrop(listener: DropTargetDelegate?) {
-    fun DragEvent.toDragEvent() = com.lightningkite.kiteui.models.DragEvent(
-        data = DragData("", typeToData = dataTransfer!!.types.associate { it to dataTransfer!!.getData(it) }),
-        xInView = x,
-        yInView = y
-    )
+    fun DragEvent.toDragEvent(view: HTMLElement): com.lightningkite.kiteui.models.DragEvent {
+        val bounds = view.getBoundingClientRect()
+        return com.lightningkite.kiteui.models.DragEvent(
+            data = DragData("", typeToData = dataTransfer!!.types.associateWith { dataTransfer!!.getData(it) }),
+            xInView = clientX - bounds.left,
+            yInView = clientY - bounds.top,
+            viewHeight = bounds.height,
+        )
+    }
 
     native.onElement {
         if (listener != null) {
             it as HTMLElement
             it.ondragover = { e ->
-                if (listener.over(e.toDragEvent())) {
+                if (listener.over(e.toDragEvent(it))) {
                     e.preventDefault()
                     e.stopPropagation()
                 }
@@ -521,7 +525,7 @@ public actual fun NativeElement.nativeOnDrop(listener: DropTargetDelegate?) {
                 // delegate about it if we're actually arriving from outside
                 val relatedTarget = e.relatedTarget
                 val fromOutside = relatedTarget == null || !it.contains(relatedTarget as? org.w3c.dom.Node)
-                val shouldPreventDefault = if (fromOutside) listener.enter(e.toDragEvent()) else true
+                val shouldPreventDefault = if (fromOutside) listener.enter(e.toDragEvent(it)) else true
                 if (shouldPreventDefault) {
                     e.preventDefault()
                     e.stopPropagation()
@@ -530,20 +534,20 @@ public actual fun NativeElement.nativeOnDrop(listener: DropTargetDelegate?) {
             it.ondragleave = { e ->
                 val relatedTarget = e.relatedTarget
                 val toOutside = relatedTarget == null || !it.contains(relatedTarget as? org.w3c.dom.Node)
-                val shouldPreventDefault = if (toOutside) listener.exit(e.toDragEvent()) else true
+                val shouldPreventDefault = if (toOutside) listener.exit(e.toDragEvent(it)) else true
                 if (shouldPreventDefault) {
                     e.preventDefault()
                     e.stopPropagation()
                 }
             }
             it.ondragend = { e ->
-                if (listener.end(e.toDragEvent())) {
+                if (listener.end(e.toDragEvent(it))) {
                     e.preventDefault()
                     e.stopPropagation()
                 }
             }
             it.ondrop = { e ->
-                if (listener.drop(e.toDragEvent())) {
+                if (listener.drop(e.toDragEvent(it))) {
                     e.preventDefault()
                     e.stopPropagation()
                 }
