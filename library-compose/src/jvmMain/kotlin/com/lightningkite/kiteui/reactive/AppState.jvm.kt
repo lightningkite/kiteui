@@ -6,6 +6,8 @@ import com.lightningkite.kiteui.models.WindowStatistics
 import com.lightningkite.kiteui.models.px
 import com.lightningkite.reactive.core.*
 import kotlinx.coroutines.CoroutineScope
+import org.jetbrains.skiko.SystemTheme
+import org.jetbrains.skiko.currentSystemTheme
 import java.util.Locale
 import javax.swing.Timer
 
@@ -25,6 +27,15 @@ public actual object AppState {
     public actual val softInputOpen: ReactiveValue<Boolean> = Constant(false)
     public actual val systemLanguages: ReactiveValue<List<LanguageCode>> =
         Constant(listOf(LanguageCode(Locale.getDefault().toLanguageTag())))
+    internal val _systemDarkMode = Signal(currentSystemDarkMode())
+    public actual val systemDarkMode: ReactiveValue<Boolean?> get() = _systemDarkMode
+
+    // Claude: skiko has no event for a change of theme, so the window root reads this again on focus.
+    internal fun currentSystemDarkMode(): Boolean? = when (currentSystemTheme) {
+        SystemTheme.DARK -> true
+        SystemTheme.LIGHT -> false
+        SystemTheme.UNKNOWN -> null
+    }
 
     // TODO: keep the display awake (e.g. during video); needs an OS power assertion, which the JDK has no API for.
     public actual fun keepScreenOn(scope: CoroutineScope) {}

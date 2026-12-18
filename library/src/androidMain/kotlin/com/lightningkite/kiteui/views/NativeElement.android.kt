@@ -22,6 +22,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ScrollView
 import androidx.core.widget.NestedScrollView
+import com.lightningkite.kiteui.views.direct.TwoWayNestedScrollView
 import com.lightningkite.kiteui.InternalKiteUi
 import com.lightningkite.kiteui.KiteUiActivity
 import com.lightningkite.kiteui.Log
@@ -325,6 +326,12 @@ public actual abstract class NativeElement actual constructor(context: ElementCo
                 }
 
                 is NestedScrollView -> {
+                    scrollToView(it, native, animate)
+                    true
+                }
+
+                // KiteUI's own scrolling containers.
+                is TwoWayNestedScrollView -> {
                     scrollToView(it, native, animate)
                     true
                 }

@@ -87,7 +87,7 @@ public actual class TextArea actual constructor(context: ElementContext) : Nativ
         val textSize = textSize
         val alignment = textField.textAlignment
         val font = fontAndStyle?.let {
-            it.font.get(textSize.value * preferredScaleFactor(), it.weight.toUIFontWeight(), it.italic)
+            it.font.get(textSize.value, it.weight.toUIFontWeight(), it.italic)
         } ?: UIFont.systemFontOfSize(textSize.value)
         textField.font = font
         textField.textAlignment = alignment

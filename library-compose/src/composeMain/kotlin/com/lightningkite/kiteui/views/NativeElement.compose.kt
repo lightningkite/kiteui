@@ -552,7 +552,7 @@ private data class CollapseElement(val element: NativeElement) : ModifierNodeEle
 // clipped; only a collapsing element's parent is known to be linear.
 private class CollapseNode(var element: NativeElement) : Modifier.Node(), LayoutModifierNode {
     private val shown get() = 1f - element.collapsedFraction
-    private val vertical get() = (element.parent as NativeLinearLayoutElement).layoutVertical
+    private val vertical get() = (element.parent as? NativeLinearLayoutElement)?.layoutVertical ?: true
 
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
         val placeable = measurable.measure(constraints)

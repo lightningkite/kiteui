@@ -362,6 +362,7 @@ public class DesiredSizeView(context: Context) : ViewGroup(context) {
 
 public actual fun ElementWriter.hintPopover(
     preferredDirection: PopoverPreferredDirection,
+    delay: kotlin.time.Duration,
     setup: ViewWriter.() -> Unit,
 ): ElementWriter {
     return this@hintPopover.beforeSetup {

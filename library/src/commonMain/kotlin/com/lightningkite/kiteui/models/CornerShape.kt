@@ -5,8 +5,7 @@ package com.lightningkite.kiteui.models
  *
  * [Circular] uses standard circular arcs (CSS border-radius, default everywhere).
  * [Continuous] uses iOS-style superellipse/squircle curves that flow more smoothly
- * into the straight edges. On platforms without native support, the radius is
- * reduced to approximate the visual appearance.
+ * into the straight edges. Platforms without native support draw circular arcs.
  */
 public enum class CornerShape {
     Circular,

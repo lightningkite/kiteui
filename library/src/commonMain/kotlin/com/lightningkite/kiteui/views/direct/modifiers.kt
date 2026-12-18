@@ -10,12 +10,19 @@ import com.lightningkite.kiteui.reactive.Action
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.beforeSetup
 import com.lightningkite.reactive.context.ReactiveContext
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 @UnsafeModifier
 public fun ElementWriter.withUnsafeModifiers(): ViewWriter = object : ViewWriter, ElementWriter by this {}
 
+/**
+ * Shows [setup] in a popover beside this element when the pointer has rested on it for [delay], on the web and
+ * desktop, or on a long press on Android and iOS, which don't use [delay].
+ */
 public expect fun ElementWriter.hintPopover(
     preferredDirection: PopoverPreferredDirection = PopoverPreferredDirection.belowRight,
+    delay: Duration = 500.milliseconds,
     setup: ViewWriter.() -> Unit
 ): ElementWriter
 

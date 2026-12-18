@@ -22,6 +22,13 @@ public expect object AppState {
     public val inForeground: ReactiveValue<Boolean>
     public val softInputOpen: ReactiveValue<Boolean>
     public val systemLanguages: ReactiveValue<List<LanguageCode>>
+
+    /**
+     * Whether the system asks for a dark theme: `true` for dark, `false` for light, or `null` when it doesn't say.
+     *
+     * Always `null` in server-side rendering. On desktop, a change is seen when a window next gains focus.
+     */
+    public val systemDarkMode: ReactiveValue<Boolean?>
     public fun keepScreenOn(scope: CoroutineScope)
     public fun onUniversalKeyboard(handler: (KeyCodeWithModifiers) -> Boolean): ()->Unit
 }
