@@ -284,6 +284,7 @@ public actual abstract class NativeElement actual constructor(context: ElementCo
                         } ?: (event.localState as? DragData) ?: throw IllegalStateException("ClipData was empty for view $v"),
                         xInView = event.x.toDouble(),
                         yInView = event.y.toDouble(),
+                        viewHeight = v.height.toDouble(),
                     )
                 when (event.action) {
                     android.view.DragEvent.ACTION_DRAG_LOCATION -> value.over(ev)

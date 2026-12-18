@@ -28,10 +28,16 @@ public data class DragShadow(
     val yOffset: Dimension? = null
 )
 
+/**
+ * A drag over a view: what's dragged, and where the pointer is, measured from the view's top left corner.
+ *
+ * [viewHeight] is the view's height in the same units as [yInView], so the two can be compared on any platform.
+ */
 public data class DragEvent(
     val data: DragData,
     val xInView: Double,
-    val yInView: Double
+    val yInView: Double,
+    val viewHeight: Double,
 ) {
     val types: Set<String> get() = data.typeToData.keys
 }

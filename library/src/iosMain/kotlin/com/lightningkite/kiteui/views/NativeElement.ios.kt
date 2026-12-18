@@ -576,7 +576,7 @@ public actual abstract class NativeElement actual constructor(context: ElementCo
             getDragDataPlaceholder(sessionDidUpdate)?.let { data ->
                 val targetView = if (view is ScrollView) view.children.firstOrNull { it.dropTargetDelegate != null } ?: view else view
                 val location = sessionDidUpdate.locationInView(targetView.native)
-                val event = DragEvent(data, location.useContents { x }, location.useContents { y })
+                val event = DragEvent(data, location.useContents { x }, location.useContents { y }, targetView.native.bounds.useContents { size.height })
                 delegate.over(event)
             }
 
@@ -599,6 +599,7 @@ public actual abstract class NativeElement actual constructor(context: ElementCo
                     data = localData,
                     xInView = location.useContents { x },
                     yInView = location.useContents { y },
+                    viewHeight = targetView.native.bounds.useContents { size.height },
                 )
                 delegate.drop(event)
                 return
