@@ -229,6 +229,27 @@ zoomableImage { source = photo }
 
 An image shows a loading indicator until it has loaded.  Other sources: `ImageRaw(blob)`, `ImageLocal(file)`, `ImageVector(…)`.
 
+### Compress an image before upload
+
+```kotlin
+button {
+    text("Choose photo")
+    onClick {
+        val file = context.requestFile(listOf("image/*")) ?: return@onClick
+        val photo: ImageRaw = ImageLocal(file).compressed(
+            maxWidth = 2048, maxHeight = 2048,   // scaled down to fit, aspect ratio kept
+            quality = 0.8f,                      // 0.0 (smallest) to 1.0 (best)
+            format = ImageFormat.Jpeg,           // the default; or ImageFormat.Webp
+        )
+        // photo.data is a Blob: upload it, or show it with image { source = photo }
+    }
+}
+```
+
+If the image already fits and is already in the requested format, its original bytes come back unchanged.  JPEG has no transparency, so transparent areas are flattened; WebP keeps them.
+
+WebP works out of the box on Android and in Chrome, Edge and Firefox.  Safari can't encode it, and iOS and the JVM need an encoder added first; without one, `compressed` throws `UnsupportedOperationException`.  See [Encode WebP on iOS and the JVM](platform-notes.md#encode-webp-on-ios-and-the-jvm).
+
 ### Icons
 
 ```kotlin

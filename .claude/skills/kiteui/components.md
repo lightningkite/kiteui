@@ -76,12 +76,15 @@ progressBar(ratio); circularProgress { ::ratio { r() } }; activityIndicator()
 ```kotlin
 image { source = Resources.myImage; scaleType = ImageScaleType.Crop; description = "…" }  // Fit, Crop, Stretch, NoScale
 image { source = ImageRemote(url); description = "…" }
+val photo = ImageLocal(file).compressed(2048, 2048, 0.8f, ImageFormat.Webp)  // → ImageRaw; format defaults to Jpeg
 icon(Icon.home, "Home"); icon(Icon.home.resize(3.rem), "Home")
 video { source = VideoRemote(url); showControls = true }
 webView { load(WebViewSource.Url(url)) }        // or WebViewSource.Html(html); permissions denied by default
 menuButton { icon(Icon.moreVert, "More"); requireClick = true; opensMenu { col { button { … } } } }
 separator(); space(); expanding.space()
 ```
+
+`compressed` to WebP: built in on Android and Chrome/Edge/Firefox.  Safari, iOS without an encoder, and the JVM without a plugin throw `UnsupportedOperationException` (catch it to fall back to Jpeg).  iOS: the app sets `webpEncoder` (e.g. SDWebImageWebPCoder).  JVM: add `com.github.usefulness:webp-imageio`.  Setup: [platform-notes.md](../../../docs/platform-notes.md#encode-webp-on-ios-and-the-jvm).
 
 Built-in icons ONLY: `add arrowBack block certification chat chevronDown chevronLeft chevronRight close collapse copy darkMode delete deleteForever done dot download email expand externalLink filterList group help home info lightMode list login logout menu moreHoriz moreVert notification notificationFilled passkey person remove search send settings sort star starFilled sync upload warning`.  No `save`, `edit`, `calendar`, `event`.  Custom: `Icon(1.5.rem, 1.5.rem, 0, -960, 960, 960, listOf("<material symbol path>"))`.
 
