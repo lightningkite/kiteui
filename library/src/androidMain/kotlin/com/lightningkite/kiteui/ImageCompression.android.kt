@@ -2,6 +2,7 @@
 package com.lightningkite.kiteui
 
 import android.graphics.*
+import android.os.Build
 import androidx.exifinterface.media.ExifInterface
 import com.lightningkite.kiteui.models.ImageLocal
 import com.lightningkite.kiteui.models.ImageRaw
@@ -15,6 +16,7 @@ public actual suspend fun ImageLocal.compressed(
     maxWidth: Int,
     maxHeight: Int,
     quality: Float,
+    format: ImageFormat,
 ): ImageRaw = withContext(Dispatchers.IO) {
     val contentResolver = AndroidAppContext.applicationCtx.contentResolver
 
@@ -50,9 +52,10 @@ public actual suspend fun ImageLocal.compressed(
     if (rotatedBitmap !== originalBitmap) originalBitmap.recycle()
 
     // Short circuit, no need to compress because the size and type already match expectations
-    if (maxWidth >= rotatedBitmap.width && maxHeight >= rotatedBitmap.height && this@compressed.file.mimeType() == "image/jpeg") {
+    if (maxWidth >= rotatedBitmap.width && maxHeight >= rotatedBitmap.height && this@compressed.file.mimeType() == format.mimeType) {
+        rotatedBitmap.recycle()
         return@withContext ImageRaw(contentResolver.openInputStream(file.uri)!!.use { it.readBytes() }
-            .toBlob("image/jpeg"))
+            .toBlob(format.mimeType))
     }
 
     // Calculate final target size
@@ -69,16 +72,23 @@ public actual suspend fun ImageLocal.compressed(
         scaled
     }
 
-    // Compress to JPEG
     val outputStream = ByteArrayOutputStream()
     scaledBitmap.compress(
-        Bitmap.CompressFormat.JPEG,
+        format.toCompressFormat(),
         (quality * 100).toInt().coerceIn(0, 100),
         outputStream
     )
     scaledBitmap.recycle()
 
-    ImageRaw(Blob(outputStream.toByteArray(), "image/jpeg"))
+    ImageRaw(Blob(outputStream.toByteArray(), format.mimeType))
+}
+
+private fun ImageFormat.toCompressFormat(): Bitmap.CompressFormat = when (this) {
+    ImageFormat.Jpeg -> Bitmap.CompressFormat.JPEG
+    ImageFormat.Webp ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY
+        // Pre-API 30 WEBP is lossy for quality < 100 and lossless at 100
+        else @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP
 }
 
 private fun calculateInSampleSize(width: Int, height: Int, maxWidth: Int, maxHeight: Int): Int {

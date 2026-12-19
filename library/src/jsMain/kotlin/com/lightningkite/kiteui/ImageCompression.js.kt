@@ -14,18 +14,25 @@ import kotlin.js.Promise
 public actual suspend fun ImageLocal.compressed(
     maxWidth: Int,
     maxHeight: Int,
-    quality: Float
+    quality: Float,
+    format: ImageFormat,
 ): ImageRaw {
     // createImageBitmap handles EXIF orientation automatically in modern browsers
     val bitmap = createImageBitmapAwait(file)
-    val originalWidth: Int = bitmap.width as Int
-    val originalHeight: Int = bitmap.height as Int
+    val (targetW, targetH) = try {
+        val originalWidth: Int = bitmap.width as Int
+        val originalHeight: Int = bitmap.height as Int
 
-    // Short circuit, no need to compress because the size and type already match expectations
-    if(maxWidth >= originalWidth && maxHeight >= originalHeight && this.file.mimeType() == "image/jpeg")
-        return ImageRaw(this.file.toByteArray().toBlob("image/jpeg"))
+        // Short circuit, no need to compress because the size and type already match expectations
+        if (maxWidth >= originalWidth && maxHeight >= originalHeight && this.file.mimeType() == format.mimeType) {
+            return ImageRaw(this.file.toByteArray().toBlob(format.mimeType))
+        }
 
-    val (targetW, targetH) = calculateScaledSize(originalWidth, originalHeight, maxWidth, maxHeight)
+        calculateScaledSize(originalWidth, originalHeight, maxWidth, maxHeight)
+    } catch (e: Throwable) {
+        bitmap.close()
+        throw e
+    }
 
     // Draw onto canvas at target size
     val canvas = document.createElement("canvas") as HTMLCanvasElement
@@ -35,8 +42,12 @@ public actual suspend fun ImageLocal.compressed(
     ctx.drawImage(bitmap, 0.0, 0.0, targetW.toDouble(), targetH.toDouble())
     bitmap.close()
 
-    // Convert to JPEG blob
-    val blob = canvasToBlobAwait(canvas, "image/jpeg", quality.toDouble())
+    val blob = canvasToBlobAwait(canvas, format.mimeType, quality.toDouble())
+
+    // Browsers that cannot encode the requested type silently fall back to PNG (e.g. Safari for WebP)
+    if (blob.type != format.mimeType) {
+        throw UnsupportedOperationException("This browser cannot encode ${format.mimeType} (got ${blob.type})")
+    }
 
     return ImageRaw(blob)
 }

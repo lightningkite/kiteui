@@ -33,6 +33,8 @@ kotlin {
     sourceSets {
         getByName("commonMain") {
             kotlin.srcDir("$exampleApp/src/commonMain/kotlin")
+            // library-map has no Compose backend; src/commonMain has a placeholder MapViewTestPage instead.
+            kotlin.exclude("com/lightningkite/mppexampleapp/internal/MapViewTestPage.kt")
             dependencies {
                 api(project(":library-compose"))
                 api(project(":library-lottie-compose"))
@@ -42,6 +44,8 @@ kotlin {
         getByName("jvmMain") {
             dependencies {
                 implementation(compose.desktop.currentOs)
+                // ImageIO WebP writer, so the image compression page can encode WebP on desktop.
+                implementation(libs.webp.imageio)
             }
         }
         getByName("jvmTest") {
