@@ -6,6 +6,17 @@
 //
 
 import UIKit
+import shared
+import SDWebImage
+import SDWebImageWebPCoder
+
+/// iOS has no WebP encoder of its own, so KiteUI's `compressed(format: Webp)` uses this one, backed by libwebp
+/// through SDWebImageWebPCoder.
+class SDWebImageWebpEncoder: NSObject, WebpEncoder {
+    func encode(image: UIImage, quality: Double) -> Data? {
+        SDImageWebPCoder.shared.encodedData(with: image, format: .webP, options: [.encodeCompressionQuality: quality])
+    }
+}
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -13,7 +24,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // Before any KiteUI screen loads, so the image compression page can encode WebP.
+        ImageCompression_iosKt.webpEncoder = SDWebImageWebpEncoder()
         return true
     }
 

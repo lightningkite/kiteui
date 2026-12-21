@@ -11,11 +11,34 @@ import platform.UIKit.*
 import platform.UniformTypeIdentifiers.*
 import kotlin.coroutines.*
 
+/**
+ * Encodes images to WebP for [compressed]. iOS has no WebP encoder of its own, so apps that want
+ * [ImageFormat.Webp] supply one (e.g. backed by SDWebImageWebPCoder) by setting [webpEncoder].
+ */
+public fun interface WebpEncoder {
+    /**
+     * @param image The already-resized image; it may have an alpha channel.
+     * @param quality Compression quality, 0.0 (smallest) to 1.0 (highest).
+     * @return The WebP-encoded data, or null if encoding failed.
+     */
+    public fun encode(image: UIImage, quality: Double): NSData?
+}
+
+/** The encoder [compressed] uses for [ImageFormat.Webp]. While null, requesting WebP throws [UnsupportedOperationException]. */
+public var webpEncoder: WebpEncoder? = null
+
 public actual suspend fun ImageLocal.compressed(
     maxWidth: Int,
     maxHeight: Int,
     quality: Float,
+    format: ImageFormat,
 ): ImageRaw {
+    // ImageIO/UIKit can decode WebP but have no WebP encoder, so WebP needs one supplied by the app
+    val webp = when (format) {
+        ImageFormat.Jpeg -> null
+        ImageFormat.Webp -> webpEncoder
+            ?: throw UnsupportedOperationException("iOS cannot encode ${format.mimeType} unless webpEncoder is set")
+    }
 
     // Load raw data from NSItemProvider
     val type = file.suggestedType
@@ -49,8 +72,8 @@ public actual suspend fun ImageLocal.compressed(
     val originalHeight = originalImage.size.useContents { height }.toInt()
 
     // Short circuit, no need to compress because the size and type already match expectations
-    if (maxWidth >= originalWidth && maxHeight >= originalHeight && type == UTTypeJPEG)
-        return ImageRaw(imageData.toByteArray().toBlob("image/jpeg"))
+    if (maxWidth >= originalWidth && maxHeight >= originalHeight && type.preferredMIMEType == format.mimeType)
+        return ImageRaw(Blob(imageData, format.mimeType))
 
     val (targetW, targetH) = calculateScaledSize(originalWidth, originalHeight, maxWidth, maxHeight)
 
@@ -59,16 +82,18 @@ public actual suspend fun ImageLocal.compressed(
         originalImage
     } else {
         val targetSize = CGSizeMake(targetW.toDouble(), targetH.toDouble())
-        UIGraphicsBeginImageContextWithOptions(targetSize, true, 1.0)
+        // JPEG has no alpha channel; other formats keep transparency
+        UIGraphicsBeginImageContextWithOptions(targetSize, format == ImageFormat.Jpeg, 1.0)
         originalImage.drawInRect(CGRectMake(0.0, 0.0, targetW.toDouble(), targetH.toDouble()))
         val result = UIGraphicsGetImageFromCurrentImageContext()
         UIGraphicsEndImageContext()
         result ?: throw IllegalStateException("Failed to resize image")
     }
 
-    // Compress to JPEG
-    val jpegData = UIImageJPEGRepresentation(resizedImage, quality.toDouble())
-        ?: throw IllegalStateException("Failed to compress image to JPEG")
+    val encoded = when (format) {
+        ImageFormat.Jpeg -> UIImageJPEGRepresentation(resizedImage, quality.toDouble())
+        ImageFormat.Webp -> webp!!.encode(resizedImage, quality.toDouble())
+    } ?: throw IllegalStateException("Failed to compress image to ${format.mimeType}")
 
-    return ImageRaw(Blob(jpegData, "image/jpeg"))
+    return ImageRaw(Blob(encoded, format.mimeType))
 }

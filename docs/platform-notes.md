@@ -100,6 +100,60 @@ val html: String = router.renderOrFallbackWithPreload("/docs/getting-started")
 
 Use `ssrResource("key") { load() }` for data that should load on the server and be embedded in the page.  See `SsrServer.kt` and `SsrPrerender.kt` in [`example-app/src/jvmSsrMain`](../example-app/src/jvmSsrMain/kotlin/com/lightningkite/mppexampleapp/).
 
+### Encode WebP on iOS and the JVM
+
+`ImageLocal.compressed(format = ImageFormat.Webp)` needs a WebP encoder, and not every platform has one (see [Components](components.md#compress-an-image-before-upload) for `compressed` itself):
+
+| Platform | WebP encoding |
+|---|---|
+| Android | Built in |
+| Web | Chrome, Edge and Firefox; Safari can't |
+| iOS | Only with an encoder your app supplies |
+| JVM (desktop, `jvmSsr`) | Only with an ImageIO plugin on the classpath |
+
+Where there's no encoder, `compressed` throws `UnsupportedOperationException`.  To fall back to JPEG:
+
+```kotlin
+val photo = try {
+    ImageLocal(file).compressed(format = ImageFormat.Webp)
+} catch (e: UnsupportedOperationException) {
+    ImageLocal(file).compressed(format = ImageFormat.Jpeg)
+}
+```
+
+**iOS.**  iOS can decode WebP but has no encoder, so KiteUI uses the `WebpEncoder` your app puts in `webpEncoder`.  With libwebp, through SDWebImageWebPCoder:
+
+1. In Xcode, **File → Add Package Dependencies…**, and add `https://github.com/SDWebImage/SDWebImageWebPCoder.git` to the app target.
+2. Set the encoder at launch, before the first KiteUI screen:
+
+```swift
+import shared                 // your Kotlin framework
+import SDWebImage
+import SDWebImageWebPCoder
+
+class SDWebImageWebpEncoder: NSObject, WebpEncoder {
+    func encode(image: UIImage, quality: Double) -> Data? {
+        SDImageWebPCoder.shared.encodedData(with: image, format: .webP, options: [.encodeCompressionQuality: quality])
+    }
+}
+
+// In application(_:didFinishLaunchingWithOptions:)
+ImageCompression_iosKt.webpEncoder = SDWebImageWebpEncoder()
+```
+
+Swift sees `webpEncoder` only if your framework exports KiteUI's `library` (with `export(...)` in its `binaries.framework` block).  If it doesn't, add `fun installWebpEncoder(encoder: WebpEncoder) { webpEncoder = encoder }` to your app's `iosMain` and call that from Swift instead.  The example app sets it in [`AppDelegate.swift`](../example-app-ios/KiteUI%20Example%20App/AppDelegate.swift).
+
+**JVM.**  The desktop backend and the `jvmSsr` target encode through any ImageIO writer for `image/webp`.  Java ships none, so add one to your JVM dependencies:
+
+```kotlin
+implementation("com.github.usefulness:webp-imageio:0.11.0")
+```
+
+- It wraps libwebp through JNI, with native libraries for Linux, macOS and Windows on x86_64 and arm64.
+- In a fat (shadow) jar, merge the `META-INF/services` files (`mergeServiceFiles()` in Shadow), or the plugin isn't registered.
+- Under an app server or another custom classloader, call `ImageIO.scanForPlugins()` at startup if WebP still isn't found.
+- `example-app-desktop` uses this plugin, and its `WebpCompressionTest` checks the output.
+
 ### Drive or screenshot a desktop app with no display
 
 `kiteUiHeadless(appId, theme = { appTheme }) { app(navigator) }` runs the app offscreen at 1280×800, for CI and the [AI driver](ai-driver.md).  `KiteUiRoot.current?.screenshot()` captures the last frame.
