@@ -65,6 +65,13 @@ public actual class RowOrCol actual constructor(context: ElementContext) : Nativ
             }
         }
 
+    actual override var gap: Dimension?
+        get() = super.gap
+        set(value) {
+            super.gap = value
+            rerunOptimizedBottomMarginCalc()
+        }
+
     override fun nativeAddChild(index: Int, element: Element) {
         super.nativeAddChild(index, element)
 

@@ -158,6 +158,7 @@
 - On the web, the rows of a `windowedList` inside a horizontal scroller, such as the columns of a kanban board, are no
   longer wider than the list.
 - On the web, removing the last child of a column no longer leaves a gap under the new last one.
+- On the web, changing the `gap` of a column that already has children takes effect right away.
 - Hydrating a server-rendered page applies inline styles, such as sizes and margins, that differ from the server's, and hides or  shows elements to match the client.
 - `MapView` on the web loads a `Style.Json`, which it used to take for a URL. `camera.ease` and `camera.fly` keep
   whatever isn't given; without a `padding` they threw.
