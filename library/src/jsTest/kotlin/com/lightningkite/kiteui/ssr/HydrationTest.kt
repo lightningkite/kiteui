@@ -95,6 +95,20 @@ class HydrationTest {
     }
 
     @Test
+    fun hydratingShowsWhatTheServerHid() {
+        val future = FutureElement().apply {
+            tag = "div"
+            attributes.hidden = false
+        }
+        val serverElement = document.createElement("div") as HTMLElement
+        serverElement.hidden = true
+
+        assertTrue(future.hydrate(serverElement))
+
+        assertFalse(serverElement.hidden)
+    }
+
+    @Test
     fun testTagMismatchFallback() {
         // Create SSR element with different tag
         val ssrElement = document.createElement("span") as HTMLElement
