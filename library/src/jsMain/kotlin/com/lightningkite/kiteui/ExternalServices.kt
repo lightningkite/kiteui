@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui
 
+import com.lightningkite.kiteui.utils.isScriptUrl
 import com.lightningkite.kiteui.views.ElementContext
 import com.lightningkite.kotlinx.serialization.uri.encodeURIComponent
 import kotlinx.browser.document
@@ -23,7 +24,8 @@ import kotlin.js.json
 public class JsExternalServices(private val ctx: ElementContext) : ExternalServicesAccess {
 
     override fun openLink(url: String, newTab: Boolean) {
-        window.open(url, if (newTab) "_blank" else "_self")
+        require(!isScriptUrl(url)) { "openLink takes an address, not a script" }
+        if (newTab) window.open(url, "_blank", "noopener") else window.open(url, "_self")
     }
 
     override fun openMap(latitude: Double, longitude: Double, label: String?, zoom: Float?) {

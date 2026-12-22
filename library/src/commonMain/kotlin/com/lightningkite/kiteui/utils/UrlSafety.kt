@@ -40,7 +40,7 @@ public val safeLinkSchemes: Set<String> = setOf("http", "https", "mailto", "tel"
  * separators that would make the string look scheme-less.
  */
 public fun isSafeLinkUrl(url: String): Boolean {
-    val cleaned = url.filter { it.code > 0x20 && it.code != 0x7F }
+    val cleaned = url.withoutIgnoredCharacters()
     val colon = cleaned.indexOf(':')
     if (colon < 0) return true
     // A path, query or fragment delimiter before the colon means the colon is part of the
@@ -49,6 +49,11 @@ public fun isSafeLinkUrl(url: String): Boolean {
     if (delimiter in 0 until colon) return true
     return cleaned.substring(0, colon).lowercase() in safeLinkSchemes
 }
+
+private fun String.withoutIgnoredCharacters(): String = filter { it.code > 0x20 && it.code != 0x7F }
+
+/** Whether [url] is a script to run rather than an address to open. */
+internal fun isScriptUrl(url: String): Boolean = url.withoutIgnoredCharacters().startsWith("javascript:", ignoreCase = true)
 
 /**
  * Returns [url] if [isSafeLinkUrl] accepts it, otherwise null.
