@@ -2,8 +2,10 @@ package com.lightningkite.kiteui
 
 import com.lightningkite.kiteui.utils.isSafeLinkUrl
 import com.lightningkite.kiteui.utils.safeLinkUrlOrNull
+import com.lightningkite.kiteui.views.direct.WebViewSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -78,5 +80,14 @@ class UrlSafetyTest {
         assertEquals(null, safeLinkUrlOrNull(null))
         assertEquals("/about", safeLinkUrlOrNull("/about"))
         assertEquals("https://example.com", safeLinkUrlOrNull("https://example.com"))
+    }
+
+    @Test
+    fun aWebViewOnlyTakesAnAddressToLoad() {
+        assertFailsWith<IllegalArgumentException> { WebViewSource.Url("javascript:void(0)") }
+        assertFailsWith<IllegalArgumentException> { WebViewSource.Url(" java\nscript:void(0)") }
+        for (url in listOf("https://example.com", "/page", "blob:https://example.com/1", "data:text/plain,hi", "about:blank")) {
+            assertEquals(url, WebViewSource.Url(url).url)
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.views.direct
 
+import com.lightningkite.kiteui.utils.isScriptUrl
 import com.lightningkite.kiteui.views.ElementContext
 import com.lightningkite.kiteui.views.NativeElement
 
@@ -23,7 +24,11 @@ public sealed interface WebViewSource {
      * URL pointing at content someone else supplied. Use [Html] for anything untrusted; it is given
      * an opaque origin precisely so it cannot do that.
      */
-    public data class Url(public val url: String) : WebViewSource
+    public data class Url(public val url: String) : WebViewSource {
+        init {
+            require(!isScriptUrl(url)) { "WebViewSource.Url takes an address, not a script" }
+        }
+    }
 
     /**
      * Display [html] directly, with no network fetch.
