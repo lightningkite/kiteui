@@ -57,7 +57,8 @@ class L2ChildrenLazyLoadingStopsRetriggeringTest {
     @OptIn(InternalKiteUi::class, ExperimentalCoroutinesApi::class, OverrideOnly::class)
     @Test
     fun loadMoreIsNotRetriggeredWhileListSizeIsUnchanged() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        val main = UnconfinedTestDispatcher()
+        Dispatchers.setMain(main)
         try {
             val context = ElementContext("/")
             val root = Frame(context)
@@ -86,13 +87,13 @@ class L2ChildrenLazyLoadingStopsRetriggeringTest {
             // Move content close to the viewport end - this is the only thing that should trigger
             // the first load.
             scroll.contentSignal.value = Rect(0.0, 0.0, 100.0, 105.0)
-            Thread.sleep(250) // let the async load job (which itself awaits a 0.1s delay) settle
+            main.scheduler.advanceTimeBy(250) // let the async load job (which itself awaits a 0.1s delay) settle
             assertEquals(1, loadCount, "first load should fire once when scrolled near the end")
 
             // Perturb content again without the item count changing. Pre-fix, this would re-enter
             // the "near the end" branch and call loadMore a second time.
             scroll.contentSignal.value = Rect(0.0, 0.0, 100.0, 106.0)
-            Thread.sleep(250)
+            main.scheduler.advanceTimeBy(250)
             assertEquals(1, loadCount, "should not retrigger loadMore while the list size is unchanged")
 
             root.onShutdown()
