@@ -89,6 +89,9 @@ public sealed interface MinimalHtmlNode {
             // An allowed attribute name is not enough: href values carry their own scheme,
             // so a permitted attribute can still smuggle in executable content.
             if (attributes["href"]?.let { !isSafeLinkUrl(it) } == true) attributes.remove("href")
+
+            val target = attributes["target"]?.lowercase()
+            if (target != null && target !in setOf("_self", "_parent", "_top")) attributes["rel"] = "noopener"
             children.forEach { it.secure() }
         }
     }

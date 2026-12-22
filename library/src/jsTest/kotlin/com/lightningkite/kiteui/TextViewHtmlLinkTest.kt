@@ -76,4 +76,10 @@ class TextViewHtmlLinkTest {
             assertTrue(anchor("<a href=\"$href\">x</a>").protocol in setOf("http:", ":", ""), href)
         }
     }
+
+    @Test
+    fun aLinkWithItsOwnTargetHasTheSameRelAsOneWithout() {
+        assertEquals("noopener", anchor("<a href=\"https://example.com\">x</a>").rel)
+        assertEquals("noopener", anchor("<a href=\"https://example.com\" target=\"other\">x</a>").rel)
+    }
 }
