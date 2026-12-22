@@ -100,15 +100,15 @@ public class SsrContext(
     }
 
     /**
-     * Await all registered resources until they are loaded.
+     * Await all registered resources, and those that loaded data goes on to reveal, until they are loaded.
      * Throws if any resource fails to load.
      */
     internal suspend fun awaitAllResources() {
-        resources.values.forEach { resource ->
-            resource.awaitLoaded()
-        }
-        // Let the bindings already queued on the main thread run
-        delay(1)
+        do {
+            resources.values.toList().forEach { it.awaitLoaded() }
+            // Let the bindings already queued on the main thread run
+            delay(1)
+        } while (resources.values.any { !it.isLoaded })
     }
 
     /**

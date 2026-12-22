@@ -250,6 +250,7 @@ against.
   at once. `ssrResource` loaders and `SsrPreloadable.preload` still run elsewhere and in parallel. Page code that
   blocks now holds up every render.
 - Lists no longer render in the loading state, which they did since they got a draggable scrollbar on desktop.
+- An `ssrResource` that only appears once another has loaded is waited for too; the render used to fail.
 
 ### Testing
 
