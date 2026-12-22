@@ -193,6 +193,12 @@ fun env(name: String, profile: String) {
 }
 env("lk", "lk")
 
+// Dispatchers.Main comes from Swing here.  Without headless it connects to the window server, and macOS aborts
+// the process where there is none.
+tasks.named<Test>("jvmSsrTest") {
+    systemProperty("java.awt.headless", "true")
+}
+
 // SSR Server run task (runs server mode by default)
 tasks.register<JavaExec>("ssrServerRun") {
     group = "application"
