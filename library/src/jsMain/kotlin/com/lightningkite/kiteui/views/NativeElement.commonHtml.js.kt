@@ -81,6 +81,9 @@ public actual class FutureElement actual constructor() {
             forEach(futureStyles) { k, v -> style.setProperty(k, v) }
         }
 
+        // Not every property as create() does: that would discard typed text and reload media.
+        (attributesBack["hidden"] as? Boolean)?.let { (existingElement as? HTMLElement)?.hidden = it }
+
         // Apply pending attributes
         forEach(futureAttributes) { k, v -> existingElement.setAttribute(k, v) }
 

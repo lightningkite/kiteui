@@ -5,6 +5,7 @@ import com.lightningkite.kiteui.views.ElementContext
 import com.lightningkite.kiteui.views.FutureElement
 import com.lightningkite.kiteui.views.direct.RowOrCol
 import com.lightningkite.kiteui.views.direct.text
+import com.lightningkite.kiteui.views.hidden
 import kotlinx.browser.document
 import org.w3c.dom.Element
 import org.w3c.dom.HTMLElement
@@ -78,6 +79,19 @@ class HydrationTest {
 
         column.text("c")
         assertEquals(listOf("2rem", "2rem", "0px"), margins())
+    }
+
+    @Test
+    fun hydratingHidesWhatTheServerShowed() {
+        val future = FutureElement().apply {
+            tag = "div"
+            attributes.hidden = true
+        }
+        val serverElement = document.createElement("div") as HTMLElement
+
+        assertTrue(future.hydrate(serverElement))
+
+        assertTrue(serverElement.hidden)
     }
 
     @Test
