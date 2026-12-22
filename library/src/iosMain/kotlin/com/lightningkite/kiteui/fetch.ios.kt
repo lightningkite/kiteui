@@ -350,7 +350,9 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
             } catch (e: CancellationException) {
                 throw e
             } catch(e: Exception) {
-                fetchLog.log("WebSocket connection failed: ${e::class.simpleName}: ${e.message}")
+                // The exception's own message includes the URL, whose query often carries an access token.
+                val reason = if (e is DarwinHttpRequestException) e.origin.localizedDescription else e.message
+                fetchLog.log("WebSocket connection failed: ${e::class.simpleName}: $reason")
                 withContext(Dispatchers.Main) {
                     reportClose(0)
                 }

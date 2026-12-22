@@ -298,10 +298,14 @@ private val killAllSockets = BasicListenable().also {
     }
 }
 
-public class WebSocketWrapper(public val native: org.w3c.dom.WebSocket, public val log: Log? = Log.tag("WS to ${native.url}").infoOrAbove()) : WebSocket {
+public class WebSocketWrapper(
+    public val native: org.w3c.dom.WebSocket,
+    // The query often carries an access token, so keep it out of the logs.
+    public val log: Log? = Log.tag("WS to ${native.url.substringBefore('?')}").infoOrAbove(),
+) : WebSocket {
     private val opened = Clock.System.now()
     private val stopListeningToDebugKill = killAllSockets.addListener {
-        println("Killing webSocket to ${native.url} opened at $opened")
+        log?.info("Killing webSocket to ${native.url.substringBefore('?')} opened at $opened")
         native.close(3008)
     }
     override fun close(code: Short, reason: String): Unit = native.close(code, reason)
