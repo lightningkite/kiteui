@@ -92,8 +92,14 @@ private fun HTMLElement.pinSize(to: SizeStyles) {
     to.applyTo(this)
 }
 
-private fun HTMLElement.pinSizeTo(wrapper: HTMLElement) =
-    pinSize(SizeStyles("${wrapper.clientWidth}px", "unset", "${wrapper.clientHeight}px", "unset"))
+// Reads every size before writing any: a read after a write lays the page out again, once per wrapper.
+private fun pinChildSizesTo(wrappers: Collection<ContainerElement>) = wrappers
+    .map {
+        val wrapper = it.native.element as HTMLElement
+        val child = it.children[0].native.element as HTMLElement
+        child to SizeStyles("${wrapper.clientWidth}px", "unset", "${wrapper.clientHeight}px", "unset")
+    }
+    .forEach { (child, size) -> child.pinSize(size) }
 
 private fun HTMLElement.unpinSize() {
     val own = asDynamic().__unpinnedSize as? SizeStyles ?: return
@@ -373,20 +379,9 @@ private val combinedAnimationWorker = label@{
         // === Phase 2: Lock sizes for disappearing/shrinking views ===
         log?.info("// Lock current sizes for disappearing/shrinking views.")
 
-        currentShowHideQueue?.forEach { (on, request) ->
-            if (request.goal) return@forEach
-            val myElement = on.native.element as HTMLElement
-            val child = on.children[0].native.element as HTMLElement
-            child.pinSizeTo(myElement)
-        }
-
-        currentWeightQueue?.forEach { (on, weights) ->
-            val (fromWeight, toWeight) = weights
-            if (toWeight >= fromWeight) return@forEach  // Not shrinking
-            val myElement = on.native.element as HTMLElement
-            val child = on.children[0].native.element as HTMLElement
-            child.pinSizeTo(myElement)
-        }
+        val disappearing = currentShowHideQueue.orEmpty().filterValues { !it.goal }.keys
+        val shrinking = currentWeightQueue.orEmpty().filterValues { (from, to) -> to < from }.keys
+        pinChildSizesTo(disappearing + shrinking)
 
         val displayValuesPreHide = currentShowHideQueue?.asSequence()
             ?.filter { !(it.key.native.element as HTMLElement).hidden }
@@ -454,22 +449,9 @@ private val combinedAnimationWorker = label@{
         // === Phase 4: Lock sizes for appearing/expanding views ===
         log?.info("// Lock current sizes for appearing/expanding views.")
 
-        currentShowHideQueue?.forEach { (on, request) ->
-            if (!request.goal) return@forEach
-            val myElement = on.native.element as HTMLElement
-            val child = on.children[0].native.element as HTMLElement
-            child.pinSizeTo(myElement)
-            log?.info("  View ${on.children.singleOrNull()?.debugName} appearing locked to ${myElement.clientWidth}px x ${myElement.clientHeight}px")
-        }
-
-        currentWeightQueue?.forEach { (on, weights) ->
-            val (fromWeight, toWeight) = weights
-            if (toWeight < fromWeight) return@forEach  // Not expanding
-            val myElement = on.native.element as HTMLElement
-            val child = on.children[0].native.element as HTMLElement
-            child.pinSizeTo(myElement)
-            log?.info("  Weight ${on.children.singleOrNull()?.debugName} expanding locked to ${myElement.clientWidth}px x ${myElement.clientHeight}px")
-        }
+        val appearing = currentShowHideQueue.orEmpty().filterValues { it.goal }.keys
+        val expanding = currentWeightQueue.orEmpty().filterValues { (from, to) -> to >= from }.keys
+        pinChildSizesTo(appearing + expanding)
 
         delayLevel?.let { delay(it) }
 
