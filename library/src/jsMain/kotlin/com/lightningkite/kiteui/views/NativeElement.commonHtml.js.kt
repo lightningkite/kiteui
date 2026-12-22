@@ -378,7 +378,8 @@ public actual class FutureElement actual constructor() {
     private fun assertSizeMatch() {
         this.element?.let {
             if (it.childElementCount != lastChildren.size) throw IllegalStateException("Size mismatch - ${it.childElementCount} vs ${lastChildren.size}")
-            lastChildren.forEachIndexed { index, child ->
+            // Debug only: it reads every child, twice for each one added, so it makes filling a long list quadratic.
+            if (debugMode) lastChildren.forEachIndexed { index, child ->
                 if (child.element != it.children.item(index)) console.warn(
                     "WARNING: Child order inconsistency at index $index",
                     it
