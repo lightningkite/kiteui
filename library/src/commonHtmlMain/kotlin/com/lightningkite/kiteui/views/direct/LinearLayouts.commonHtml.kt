@@ -88,6 +88,7 @@ public actual class RowOrCol actual constructor(context: ElementContext) : Nativ
         }
         if (!complex) {
             // Optimized mode requires weird stuff
+            appliedGap?.let { native.style.marginBottom = it }
             when (align) {
                 Align.Start -> {
                     native.style.marginLeft = "unset"
@@ -131,15 +132,24 @@ public actual class RowOrCol actual constructor(context: ElementContext) : Nativ
         rerunOptimizedBottomMarginCalc()
     }
 
+    private var appliedGap: String? = null
+    private var childWithoutGap: Element? = null
+
     internal fun rerunOptimizedBottomMarginCalc() {
         if (complex) return
 
         val newLastShownElement = children.lastOrNull { it.native.attributes.hidden != true }
-        val amnt = gap ?: theme.gap
-        debug { "gap: $amnt = (${gap?.px} px ?: ${theme.gap.px} px) t=${theme.id}" }
-        for (child in children) child.native.style.marginBottom = amnt.value.toString()
-        debug { "last shown index: ${children.indexOf(newLastShownElement)}" }
+        val amnt = (gap ?: theme.gap).value.toString()
+        // Only what changed: this runs for every child added, shown or hidden, so writing every margin each time makes
+        // filling or updating a long column quadratic.
+        if (amnt != appliedGap) {
+            for (child in children) child.native.style.marginBottom = amnt
+            appliedGap = amnt
+        } else if (newLastShownElement !== childWithoutGap) {
+            childWithoutGap?.native?.style?.marginBottom = amnt
+        }
         newLastShownElement?.native?.style?.marginBottom = "0"
+        childWithoutGap = newLastShownElement
     }
 
     public actual fun spacingOverrideBeforeNext(amount: Dimension) {}
