@@ -83,7 +83,7 @@ public class SsrDocument(
         // Generated CSS
         if (result.css.isNotBlank()) {
             appendLine("  <style>")
-            appendLine(result.css)
+            appendLine(result.css.replace("</", "<\\/")) // CSS reads `\/` as `/`
             appendLine("  </style>")
         }
 
@@ -103,7 +103,7 @@ public class SsrDocument(
         // by Claude
         val jsonData = Json.encodeToString(kotlinx.serialization.serializer<Map<String, String>>(), resourceData)
         appendLine("<script id=\"__SSR_DATA__\" type=\"application/json\">")
-        appendLine(escapeScriptContent(jsonData))
+        appendLine(jsonData.replace("<", "\\u003c"))
         appendLine("</script>")
 
         // Additional body content (for hydration scripts, etc.)
@@ -113,14 +113,6 @@ public class SsrDocument(
 
         appendLine("</body>")
         appendLine("</html>")
-    }
-
-    /**
-     * Escape content for safe embedding in a script tag.
-     * Prevents script injection by escaping </script sequences.
-     */
-    private fun escapeScriptContent(json: String): String {
-        return json.replace("</", "<\\/")
     }
 
     private fun escapeHtml(text: String): String = buildString {

@@ -2,6 +2,7 @@
 
 package com.lightningkite.kiteui
 
+import com.lightningkite.kiteui.models.Font
 import com.lightningkite.kiteui.models.Theme
 import com.lightningkite.kiteui.models.ThemeDerivation
 import com.lightningkite.kiteui.models.flat2
@@ -10,6 +11,7 @@ import com.lightningkite.kiteui.models.turns
 import com.lightningkite.kiteui.ssr.SsrContext
 import com.lightningkite.kiteui.ssr.SsrDocument
 import com.lightningkite.kiteui.ssr.SsrResource
+import com.lightningkite.kiteui.ssr.SsrResult
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.l2.field
@@ -17,10 +19,13 @@ import com.lightningkite.kiteui.views.dynamicTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SsrContextTest {
@@ -212,5 +217,25 @@ class SsrContextTest {
 
         // Divs should not self-close (kiteui-col is a div)
         assertTrue(result.html.contains("</div>"), "Divs should have closing tags")
+    }
+
+    @Test
+    fun resourceDataAndCssAreEmbeddedIntact() {
+        val result = SsrResult(
+            html = "", css = ".a { content: '</style>'; }", headElements = listOf(),
+            title = null, description = null, canonicalUrl = null, metaTags = mapOf(),
+        )
+        val document = SsrDocument(includeResetCss = false).render(result, mapOf("comment" to "<!-- <script> </script>"))
+        assertEquals(1, Regex("</style>").findAll(document).count())
+        val data = document.substringAfter("type=\"application/json\">").substringBefore("</script>")
+        assertFalse('<' in data, data)
+        assertEquals(mapOf("comment" to "<!-- <script> </script>"), Json.decodeFromString<Map<String, String>>(data))
+    }
+
+    @Test
+    fun aFontAddressIsEscapedInTheHead() {
+        val css = DynamicCss("/")
+        css.font(Font("Test", url = "https://example.com/css?a=1&b=\"2\""))
+        assertEquals("<link rel=\"stylesheet\" href=\"https://example.com/css?a=1&amp;b=&quot;2&quot;\" />", css.headElements.single())
     }
 }

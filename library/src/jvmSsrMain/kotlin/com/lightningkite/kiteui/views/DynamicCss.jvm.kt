@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.views
 
+import com.lightningkite.kiteui.dom.MinimalHtmlNode
 import com.lightningkite.kiteui.models.Font
 import kotlin.collections.HashSet
 import kotlin.time.Duration
@@ -17,7 +18,7 @@ public actual class DynamicCss actual constructor(basePath: String) {
     public actual fun font(font: Font): String {
         if (!fontHandled.add(font.cssFontFamilyName)) return font.cssFontFamilyName
         if (font.url != null) {
-            headElements += "<link rel=\"stylesheet\" href=\"${font.url}\" />"
+            headElements += "<link rel=\"stylesheet\" href=\"${MinimalHtmlNode.escapeAttribute(font.url)}\" />"
         }
         if (font.direct != null) {
             font.direct.normal.forEach {
