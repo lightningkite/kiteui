@@ -107,10 +107,11 @@ public class SsrContext(
      */
     internal suspend fun awaitAllResources() {
         do {
-            resources.values.toList().forEach { it.awaitLoaded() }
+            val known = resources.values.toList()
+            known.forEach { it.awaitLoaded() }
             // Let the bindings already queued on the main thread run
             delay(1)
-        } while (resources.values.any { !it.isLoaded })
+        } while (resources.size > known.size)
     }
 
     /**

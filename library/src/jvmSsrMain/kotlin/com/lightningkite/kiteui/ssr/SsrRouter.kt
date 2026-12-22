@@ -98,8 +98,8 @@ public class SsrRouter(
      * If an appWrapper is configured, it will be used to render the full app shell
      * with navigation. Otherwise, pages are rendered directly.
      *
-     * Like all KiteUI code, everything but step 3's loading and [SsrPreloadable.preload] runs on the main thread,
-     * so pages render one at a time, however many are waiting for data.
+     * Like all KiteUI code, the page is built and serialized on the main thread, so pages render one at a time,
+     * however many are waiting for data.  Don't block the main thread on this.
      *
      * Also supports legacy [SsrPreloadable] interface for backwards compatibility.
      *

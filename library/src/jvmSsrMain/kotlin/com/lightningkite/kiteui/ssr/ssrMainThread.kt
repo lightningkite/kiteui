@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.ssr
 
+import com.lightningkite.kiteui.Log
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlin.coroutines.CoroutineContext
@@ -19,6 +20,13 @@ internal val ssrMainThread: CoroutineDispatcher
 
 /** Stands in for `Dispatchers.Main` in apps without one, such as those lacking kotlinx-coroutines-swing. */
 private object FallbackMainThread : CoroutineDispatcher() {
+    init {
+        Log.tag("SSR").warn(
+            "Rendering without a main dispatcher: a remember that suspends will resume on other threads, which isn't safe. " +
+                "Add kotlinx-coroutines-swing."
+        )
+    }
+
     private val executor = java.util.concurrent.Executors.newSingleThreadExecutor { task ->
         Thread(task, "KiteUI SSR").apply { isDaemon = true; thread = this }
     }

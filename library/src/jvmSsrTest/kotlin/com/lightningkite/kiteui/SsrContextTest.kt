@@ -16,6 +16,7 @@ import com.lightningkite.kiteui.views.l2.field
 import com.lightningkite.kiteui.views.dynamicTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -194,6 +195,7 @@ class SsrContextTest {
 
         context.registerResource(first)
         assertFailsWith<IllegalStateException> { context.registerResource(second) }
+        runBlocking { context.awaitAllResources() } // or it finishes loading after restoreMain
     }
 
     @Test

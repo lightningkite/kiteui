@@ -19,16 +19,16 @@ import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.Signal
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 
 /** From a page's first element until everything it started has stopped. */
 class SsrLifecycleTest {
@@ -55,6 +55,21 @@ class SsrLifecycleTest {
         assertContains(html, ">3 orders for Ada<")
     }
 
+    @Test
+    fun aRevealedResourceThatFailsReportsWhy() = runBlocking {
+        val failure = assertFailsWith<IllegalStateException> {
+            router.renderPageWithPreload(page {
+                col {
+                    val user = ssrResource("user") { "Ada" }
+                    swapping(current = { user().getOrNull() }) { name ->
+                        if (name != null) ssrResource<String>("orders") { error("No orders for $name") }
+                    }
+                }
+            })
+        }
+        assertEquals("No orders for Ada", failure.message)
+    }
+
     private val broken = page {
         col {
             text { ::content { outlivesPages() } }
@@ -78,19 +93,24 @@ class SsrLifecycleTest {
 
     @Test
     fun givingUpOnDataThatNeverArrivesStopsThePageAndItsLoader() = runBlocking {
+        val loading = CompletableDeferred<Unit>()
         val loaderStopped = CompletableDeferred<Unit>()
-        val html = withTimeoutOrNull(200) {
+        val render = launch {
             router.renderPageWithPreload(page {
                 col {
                     text { ::content { outlivesPages() } }
                     val never = ssrResource<String>("never") {
-                        try { awaitCancellation() } finally { loaderStopped.complete(Unit) }
+                        try {
+                            loading.complete(Unit)
+                            awaitCancellation()
+                        } finally { loaderStopped.complete(Unit) }
                     }
                     text { ::content { never().getOrNull() ?: "Loading" } }
                 }
             })
         }
-        assertNull(html)
+        loading.await()
+        render.cancelAndJoin()
         withTimeout(5_000) { loaderStopped.await() }
         assertEquals(0, outlivesPages.listenerCount)
     }

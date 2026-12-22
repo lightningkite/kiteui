@@ -248,8 +248,9 @@ against.
 - **Pages render on `Dispatchers.Main`, one at a time.** They rendered on the caller's thread while `remember` calculated
   on the main one, so a render could throw `ConcurrentModificationException` or leave out content, more often with several
   at once. `ssrResource` loaders and `SsrPreloadable.preload` still run elsewhere and in parallel. Page code that
-  blocks now holds up every render.
-- Lists no longer render in the loading state, which they did since they got a draggable scrollbar on desktop.
+  blocks now holds up every render, and blocking the main thread on a render deadlocks.
+- Lists no longer render in the loading state, which they did since they got a draggable scrollbar on
+  desktop. A `recyclerView` still renders without its items, as the server has no layout to place them with.
 - An `ssrResource` that only appears once another has loaded is waited for too; the render used to fail.
 - A page that throws while rendering no longer keeps listening to the app's signals, which kept its elements in memory.
 

@@ -126,7 +126,7 @@ public var ElementContext.safeInsets: Reactive<Edges> by contextAddon(Constant(E
 /**
  * The dispatcher elements use instead of `Dispatchers.Main.immediate`, or `null` for the default.
  *
- * SSR sets it so reactive code runs synchronously.
+ * The server sets it to the thread it renders on, and the web, while hydrating, to one that runs in place.
  */
 public var ElementContext.ssrDispatcher: CoroutineDispatcher? by contextAddon(null, ContextAddon.Scope.Global)
     @InternalKiteUi set

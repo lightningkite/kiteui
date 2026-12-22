@@ -78,5 +78,8 @@ class SsrConcurrencyTest {
     }
 
     @Test
-    fun rendersTogetherWithoutAMainDispatcher() = simultaneousRendersMatchRendersAlone()
+    fun rendersTogetherWithoutAMainDispatcher() {
+        Dispatchers.resetMain() // uiTest leaves its own in place
+        simultaneousRendersMatchRendersAlone()
+    }
 }
