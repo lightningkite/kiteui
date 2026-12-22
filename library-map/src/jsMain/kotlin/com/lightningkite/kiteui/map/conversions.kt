@@ -38,8 +38,8 @@ internal fun PreInit.toOptions(
 /** Util for https://github.com/maplibre/maplibre-gl-js/blob/v6.12.0/src/ui/events.ts#L233 */
 internal fun MapLibreMap.onStyleData(callback: () -> Unit) = on("styledata", callback as Listener<Any>)
 
-internal fun Style.toUnion() = when (this) {
-    is Style.Json -> json
+internal fun Style.toUnion(): Any = when (this) {
+    is Style.Json -> JSON.parse(json)
     is Style.Url -> url
 }
 

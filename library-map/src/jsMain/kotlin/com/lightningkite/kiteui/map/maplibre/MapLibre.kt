@@ -101,7 +101,7 @@ internal external class Map(options: Options) {
     fun setStyle(style: Any?, options: Any? = definedExternally)
 
     /** Defined at https://github.com/maplibre/maplibre-gl-js/blob/v6.12.0/src/ui/map.ts#L2822 */
-    fun getStyle(): StyleSpecification
+    fun getStyle(): StyleSpecification?
 
     /** Defined at https://github.com/maplibre/maplibre-gl-js/blob/v6.12.0/src/ui/map.ts#L2838 */
     fun getStyleUrl(): String?
