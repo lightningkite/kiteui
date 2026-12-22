@@ -74,8 +74,10 @@ public actual class FutureElement actual constructor() {
 
         // Apply pending styles (sync differences)
         (existingElement as? HTMLElement)?.style?.let { style ->
+            objectAssign(style, styleBack)
             forEach(futureStyles) { k, v -> style.setProperty(k, v) }
         } ?: (existingElement as? SVGElement)?.style?.let { style ->
+            objectAssign(style, styleBack)
             forEach(futureStyles) { k, v -> style.setProperty(k, v) }
         }
 

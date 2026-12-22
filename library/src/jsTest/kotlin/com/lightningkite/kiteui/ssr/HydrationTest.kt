@@ -61,7 +61,7 @@ class HydrationTest {
 
     // The server had only the first row, so it left that one without a gap.
     @Test
-    fun addingToAHydratedColumnReplacesTheMarginsTheServerWrote() {
+    fun hydratingAColumnReplacesTheMarginsTheServerWrote() {
         val column = RowOrCol(ElementContext("/"))
         column.gap = 2.rem
         column.text("a")
@@ -71,10 +71,13 @@ class HydrationTest {
         serverRow.style.marginBottom = "0px"
         serverColumn.appendChild(serverRow)
 
-        assertTrue(column.native.hydrateRecursive(serverColumn))
-        column.text("c")
+        fun margins() = serverColumn.children.asList().map { (it as HTMLElement).style.marginBottom }
 
-        assertEquals(listOf("2rem", "2rem", "0px"), serverColumn.children.asList().map { (it as HTMLElement).style.marginBottom })
+        assertTrue(column.native.hydrateRecursive(serverColumn))
+        assertEquals(listOf("2rem", "0px"), margins())
+
+        column.text("c")
+        assertEquals(listOf("2rem", "2rem", "0px"), margins())
     }
 
     @Test
