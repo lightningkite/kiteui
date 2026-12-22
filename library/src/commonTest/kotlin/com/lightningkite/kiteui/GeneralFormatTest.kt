@@ -109,6 +109,12 @@ class GeneralFormatTest {
     }
 
     @Test
+    fun aNumberThatRoundsToZeroHasNoSign() {
+        assertEquals("0", (-0.0).toStringNoExponential())
+        assertEquals("0", (-0.0000000001).toStringNoExponential())
+    }
+
+    @Test
     fun halfTypedNumbersStayAsTyped() {
         for (typed in listOf("", "-", "-0", "-0.", "-0.0", "-0.05", "0", "00", "1.", "1.0", "1.00", ".", ".5", "-.", "-.5")) {
             assertEquals(typed, TextFormat.Decimal.reformat(typed))

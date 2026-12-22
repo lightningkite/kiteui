@@ -146,7 +146,7 @@
   (`context.submitAttempted = Signal(false)`) and sets it to `true` when Save is clicked; everything inside that screen
   shares it, and nothing outside. Issues don't yet also show once a field is left, as that needs a focus-lost hook.
 - `NumberInput` and `Double.toStringNoExponential()` write numbers that round up to a whole number correctly: `4.35 * 100` is
-  "435", not "434.1".
+  "435", not "434.1". A small negative number that rounds to zero is "0", not "-0".
 
 ### Views
 

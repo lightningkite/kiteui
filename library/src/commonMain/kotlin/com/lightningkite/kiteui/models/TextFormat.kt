@@ -88,7 +88,7 @@ public fun Double.toStringNoExponential(): String {
     val whole = digits.dropLast(decimals)
     val fraction = digits.takeLast(decimals).trimEnd('0')
     val unsigned = if (fraction.isEmpty()) whole else "$whole.$fraction"
-    return if (this < 0) "-$unsigned" else unsigned
+    return if (this < 0 && unsigned != "0") "-$unsigned" else unsigned
 }
 
 private fun groupThousands(digits: String): String =
