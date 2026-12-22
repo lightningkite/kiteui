@@ -72,4 +72,31 @@ class PersistentCookiesStorageTest {
         assertEquals("session=1", app.request("https://api.example.com/"))
         assertNull(launchApp().request("https://api.example.com/"))
     }
+
+    @Test
+    fun aCookieIsOnlyKeptForTheDomainOfTheServerThatSetIt() {
+        val app = launchApp()
+        app.request("https://one.example.com/", setCookie = "shared=1; Domain=example.com; Path=/")
+        assertEquals("shared=1", app.request("https://two.example.com/"), "a parent domain")
+
+        app.request("https://other.example.org/", setCookie = "shared=2; Domain=example.com; Path=/")
+        app.request("https://other.example.org/", setCookie = "extra=2; Domain=two.example.com; Path=/")
+        assertEquals("shared=1", app.request("https://two.example.com/"))
+    }
+
+    @Test
+    fun aCookieForATopLevelDomainOrAnotherAddressIsIgnored() {
+        val app = launchApp()
+        app.request("https://example.com/", setCookie = "a=1; Domain=com; Path=/")
+        app.request("https://10.0.0.1/", setCookie = "b=1; Domain=0.0.1; Path=/")
+        assertNull(app.request("https://example.com/"))
+        assertNull(app.request("https://example.com.com/"))
+        assertNull(app.request("https://10.0.0.1/"))
+
+        app.request("https://10.0.0.1/", setCookie = "c=1; Path=/")
+        assertEquals("c=1", app.request("https://10.0.0.1/"))
+
+        app.request("https://api.example.com/", setCookie = "d=1; Domain=; Path=/")
+        assertEquals("d=1", app.request("https://api.example.com/"))
+    }
 }

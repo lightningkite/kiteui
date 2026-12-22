@@ -5,6 +5,7 @@ import io.ktor.client.plugins.cookies.fillDefaults
 import io.ktor.client.plugins.cookies.matches
 import io.ktor.http.Cookie
 import io.ktor.http.Url
+import io.ktor.http.hostIsIp
 import io.ktor.http.parseServerSetCookieHeader
 import io.ktor.http.renderSetCookieHeader
 import io.ktor.util.date.GMTDate
@@ -48,7 +49,7 @@ internal class PersistentCookiesStorage(
     }
 
     override suspend fun addCookie(requestUrl: Url, cookie: Cookie) {
-        if (cookie.name.isBlank()) return
+        if (cookie.name.isBlank() || !cookie.isAllowedFrom(requestUrl.host)) return
         mutex.withLock {
             val now = clock()
             val cookies = cookies()
@@ -63,6 +64,14 @@ internal class PersistentCookiesStorage(
     }
 
     override fun close() {}
+
+    /** A server sets cookies for its own host, or for a domain its host is in other than a top-level one. */
+    private fun Cookie.isAllowedFrom(host: String): Boolean {
+        val domain = domain?.trimStart('.')
+        if (domain.isNullOrEmpty()) return true
+        return host.equals(domain, ignoreCase = true) ||
+            ('.' in domain && host.endsWith(".$domain", ignoreCase = true) && !hostIsIp(host))
+    }
 
     private fun Cookie.isExpired(now: Long): Boolean = expires.let { it != null && it.timestamp <= now }
 }
