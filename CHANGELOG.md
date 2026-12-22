@@ -155,6 +155,8 @@
 - **`splitPanes`: two panes split by weight, with a `splitHandle` between them.** Also experimental. It takes the
   first pane's share as a `MutableReactiveValue<Double>` (a `PersistentProperty` keeps it between visits) and a
   range to keep it in, and turns drags into changes of that share.
+- On the web, the rows of a `windowedList` inside a horizontal scroller, such as the columns of a kanban board, are no
+  longer wider than the list.
 
 ### Performance (web)
 

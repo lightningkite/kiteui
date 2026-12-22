@@ -13,17 +13,22 @@ import com.lightningkite.kiteui.views.ElementContext
 import com.lightningkite.kiteui.views.native
 import com.lightningkite.kiteui.views.direct.TextView
 import com.lightningkite.kiteui.views.direct.col
+import com.lightningkite.kiteui.views.direct.row
+import com.lightningkite.kiteui.views.direct.scrollingHorizontally
 import com.lightningkite.kiteui.views.direct.sizeConstraints
 import com.lightningkite.kiteui.views.direct.text
+import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.l2.FlowWindowedList
 import com.lightningkite.kiteui.views.l2.Recycler2
 import com.lightningkite.kiteui.views.l2.Recycler2WindowedList
 import com.lightningkite.kiteui.views.l2.WindowedList
 import com.lightningkite.kiteui.views.l2.platformWindowedList
+import com.lightningkite.kiteui.views.l2.windowedList
 import com.lightningkite.kiteui.views.padding
 import com.lightningkite.kiteui.views.themed
 import com.lightningkite.kiteui.views.write
 import com.lightningkite.reactive.context.invoke
+import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.Signal
 import kotlinx.browser.window
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -220,3 +225,33 @@ class FlowWindowedListTest : WindowedListScenarios({ platformWindowedList(this) 
     }
 }
 class Recycler2WindowedListTest : WindowedListScenarios({ Recycler2WindowedList(Recycler2(this)) })
+
+class WindowedListInHorizontalScrollTest {
+    // As on a kanban board: columns sharing the width of a row that would scroll sideways if they did not fit.
+    @Test
+    fun rowsAreNoWiderThanTheirList() = GlobalScope.promise {
+        lateinit var list: WindowedList
+        lateinit var row: TextView
+        root(Theme(id = "unitTest")) {
+            col {
+                sizeConstraints(width = 300.px, height = 300.px).scrollingHorizontally.row {
+                    expanding.windowedList {
+                        list = this
+                        children(Constant(listOf(1)), id = { it }) {
+                            text {
+                                row = this
+                                content = "A long title, which wraps when its column is too narrow for all of it on one line"
+                            }
+                        }
+                    }
+                    expanding.text("Another column")
+                }
+            }
+        }
+        delay(300)
+        val listBounds = list.native.element!!.getBoundingClientRect()
+        val rowBounds = row.native.element!!.getBoundingClientRect()
+        assertTrue(rowBounds.width > 0)
+        assertTrue(rowBounds.right <= listBounds.right, "The row ends at ${rowBounds.right}, its list at ${listBounds.right}")
+    }
+}

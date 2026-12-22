@@ -121,6 +121,8 @@ internal class FlowWindowedList(context: ElementContext) : NativeLinearLayoutEle
             override fun nativeAddChild(index: Int, element: Element) {
                 super.nativeAddChild(index, element)
                 element.underlyingNativeElement.native.style.flexGrow = "1"
+                // Inside a horizontal scroller nothing has a max-width, so an unshrinkable row would be as wide as its text.
+                element.underlyingNativeElement.native.style.flexShrink = "1"
             }
         }
         val dom: HTMLElement get() = view.native.element as HTMLElement
