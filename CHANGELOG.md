@@ -156,6 +156,13 @@
   first pane's share as a `MutableReactiveValue<Double>` (a `PersistentProperty` keeps it between visits) and a
   range to keep it in, and turns drags into changes of that share.
 
+### Performance (web)
+
+- Filling or updating a long `colOf` no longer costs time proportional to the square of its length: with 1000 rows,
+  filling takes under half as long and changing the rows is about twenty times faster.
+- Showing or hiding many animated views at once, such as filling an animated `colOf`, lays the page out a few times
+  instead of once per view.
+
 ### Navigation
 
 - **Showing a page no longer focuses its first field.** `navigatorView` used to request focus on the
