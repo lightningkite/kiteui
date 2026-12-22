@@ -92,7 +92,9 @@ public actual class SizelessRawImageView actual constructor(
     }
     actual override val state: Reactive<Unit> = _state
     init {
-        native.style.backgroundImage = "url('${source.toUrl()}')"
+        val url = source.toUrl()?.replace("\\", "\\\\")?.replace("'", "\\'")
+            ?.replace("\n", "\\a ")?.replace("\r", "\\d ")?.replace("\u000C", "\\c ")
+        native.style.backgroundImage = "url('$url')"
         native.style.backgroundPosition = "center"
         native.style.backgroundRepeat = "no-repeat"
         native.style.backgroundSize = when(scaleType) {

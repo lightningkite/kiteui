@@ -67,4 +67,11 @@ class RawImageScaleTypeSsrTest {
         assertTrue("cover" in renderScaleType(ImageScaleType.Crop), "Crop should map to cover")
         assertTrue("auto" in renderScaleType(ImageScaleType.NoScale), "NoScale should map to auto")
     }
+
+    @Test
+    fun backgroundImageAddressesMayHaveQuotesAndLineBreaks() {
+        val url = "https://example.com/it's (1)\\.png?a;b\n\r\u000Cc"
+        val style = renderHtml { rawImageUnsized(ImageRemote(url), "an image", ImageScaleType.Fit) }
+        assertTrue("url(&#x27;https://example.com/it\\&#x27;s (1)\\\\.png?a;b\\a \\d \\c c&#x27;)" in style, style)
+    }
 }
