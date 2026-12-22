@@ -8,8 +8,8 @@ import com.lightningkite.services.data.GeoCoordinate
 import com.lightningkite.kiteui.map.maplibre.Map as MapLibreMap
 
 /**
- * There is a MapLibre bug where null is incorrectly treated differently from undefined
- * for certain fields during initialization. Don't ask how I know...
+ * MapLibre only takes undefined to mean "not given".  It rejects null for certain fields during initialization,
+ * and reads it as 0 when moving the camera.
  */
 internal val JsUndefined = js("undefined")
 

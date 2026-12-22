@@ -145,11 +145,11 @@ actual class MapView actual constructor(
         override fun ease(animateTo: Camera.AnimateTo) = lateRun {
             easeTo(
                 EaseToOptions(
-                    center = animateTo.center?.toLngLat(),
-                    zoom = animateTo.zoom,
-                    bearing = animateTo.bearing,
-                    padding = animateTo.padding?.toPaddingOptions(),
-                    pitch = animateTo.pitch,
+                    center = animateTo.center?.toLngLat() ?: JsUndefined,
+                    zoom = animateTo.zoom ?: JsUndefined,
+                    bearing = animateTo.bearing ?: JsUndefined,
+                    padding = animateTo.padding?.toPaddingOptions() ?: JsUndefined,
+                    pitch = animateTo.pitch ?: JsUndefined,
                     duration = animateTo.duration.inWholeMilliseconds.toDouble(),
                 )
             )
@@ -158,11 +158,11 @@ actual class MapView actual constructor(
         override fun fly(animateTo: Camera.AnimateTo) = lateRun {
             flyTo(
                 FlyToOptions(
-                    center = animateTo.center?.toLngLat(),
-                    zoom = animateTo.zoom,
-                    bearing = animateTo.bearing,
-                    padding = animateTo.padding?.toPaddingOptions(),
-                    pitch = animateTo.pitch,
+                    center = animateTo.center?.toLngLat() ?: JsUndefined,
+                    zoom = animateTo.zoom ?: JsUndefined,
+                    bearing = animateTo.bearing ?: JsUndefined,
+                    padding = animateTo.padding?.toPaddingOptions() ?: JsUndefined,
+                    pitch = animateTo.pitch ?: JsUndefined,
                     duration = animateTo.duration.inWholeMilliseconds.toDouble(),
                 )
             )
