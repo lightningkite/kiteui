@@ -6,6 +6,7 @@ import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.RowOrCol
 import com.lightningkite.kiteui.views.direct.col
 import com.lightningkite.kiteui.views.direct.text
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -14,9 +15,14 @@ import kotlin.test.assertEquals
 class ColumnGapTest {
     private val themeGap = ElementTestTheme.gap.value.toString()
 
+    private val trees = ArrayList<ElementTreeHandle>()
+
+    @AfterTest
+    fun shutdown() = trees.forEach { it.shutdown() }
+
     private fun column(vararg names: String, change: RowOrCol.() -> Unit = {}): RowOrCol {
         lateinit var column: RowOrCol
-        elementTree {
+        trees += elementTree {
             col {
                 column = this
                 for (name in names) text(name)
