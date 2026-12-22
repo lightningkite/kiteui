@@ -164,7 +164,6 @@ class AnimationTest {
     // An item leaving a row narrows, but is drawn at its full width, so its text mustn't wrap and grow the row taller.
     @Test
     fun collapsingInARowKeepsItsHeight() = runKiteUiTest {
-        mainClock.autoAdvance = false
         val items = Signal(listOf("First item", "Second item", "Third item"))
         showKiteUi {
             col {
@@ -174,12 +173,17 @@ class AnimationTest {
                 text("Below")
             }
         }
+        // The list builds its items after the page is shown.
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Third item", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        mainClock.autoAdvance = false
         val open = bounds("Below").top
+        val thirdOpen = bounds("Third item").left
         runOnUiThread { items.value = listOf("First item", "Third item") }
         for (frame in 0 until 20) {
             mainClock.advanceTimeByFrame()
             assertEquals(open.value, bounds("Below").top.value, 0.5f, "Below moved on frame $frame")
         }
+        assertTrue(bounds("Third item").left < thirdOpen, "The row never narrowed")
     }
 
     @Test
