@@ -173,6 +173,11 @@
   current page, so `onNavigateAwayAttempt()` only guarded in-app navigation and closing the tab. Now a page
   that refuses gets the same "leave this page?" confirmation, and staying puts its URL back.
 
+- On the web, `openLink` and `openTab` open addresses only, and a new tab doesn't get a `window.opener`.
+  `WebViewSource.Url` also takes only an address. Both throw an `IllegalArgumentException` for a script.
+- `parseMinimalHtmlNodes()` returns attribute values with their character references decoded, and `MinimalHtmlNode.toString()`
+  encodes `&` in them, so don't encode a value you set yourself.
+
 ### HTTP
 
 - `HttpHeaders.delete` is renamed to `remove`, matching Kotlin's collections. `delete` is deprecated.
@@ -259,6 +264,9 @@ against.
   themes took seconds.
 
 ### AI Driver / Test Utilities
+
+- The driver server answers browser pages only if they were served from this machine (`localhost`, `127.0.0.1`,
+  `0.0.0.0` or `[::1]`), not from a LAN address. `./gradlew :ai-driver-server:installDriver` installs the new one.
 
 - **`find` and `findClickable` now filter hidden views by default.** Previously, both functions walked the entire view tree including pages hidden in `SwapView`/navigator stacks, causing tests to interact with stale off-screen views. Pass `includeHidden = true` (or the `--hidden` flag in raw commands) to restore the old behavior.
 
