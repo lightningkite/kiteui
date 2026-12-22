@@ -71,10 +71,7 @@ internal actual val LottieView.nativeProgress: MutableReactive<Float>
     }
 
 internal actual fun LottieView.nativeInit() {
-    onRemove {
-        animationInstance?.destroy()
-        animationInstance = null
-    }
+    onRemove { animationInstance?.destroy() }
     native.onElement { element ->
         try {
             val lib = lottieLib

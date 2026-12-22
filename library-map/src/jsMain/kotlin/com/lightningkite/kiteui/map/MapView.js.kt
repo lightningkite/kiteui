@@ -183,6 +183,12 @@ actual class MapView actual constructor(
             val mapLibre = map.state.getOrNull() ?: return@onRemove
             // MapLibre can throw on any call after remove(), so nothing may reach it from here on.
             isStyleLoaded = false
+            // The camera stays readable, for apps that save it as the map goes away.
+            preInit.center = camera.center
+            preInit.zoom = camera.zoom
+            preInit.bearing = camera.bearing
+            preInit.pitch = camera.pitch
+            preInit.padding = camera.padding
             map.unset()
             mapLibre.remove()
         }
