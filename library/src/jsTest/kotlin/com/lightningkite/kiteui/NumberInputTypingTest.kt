@@ -104,4 +104,43 @@ class NumberInputTypingTest {
         saved.value = 4.35 * 100
         assertEquals("435", input.value)
     }
+
+    @Test
+    fun showingANumberDoesNotRoundTheSavedOne() {
+        val saved = Signal<Double?>(null)
+        show(saved)
+        for ((number, text) in listOf(1.0 / 3 to "0.333333333", 4.35 * 100 to "435", 435.0 to "435")) {
+            saved.value = number
+            assertEquals(text, input.value)
+            assertEquals(number, saved.value)
+            assertEquals(number, view.content.value)
+        }
+        type("6")
+        assertEquals(4356.0, saved.value)
+    }
+
+    @Test
+    fun retypingARoundedNumberSavesWhatIsTyped() {
+        val saved = Signal<Double?>(null)
+        show(saved)
+        saved.value = 4.35 * 100
+        repeat(3) { backspace() }
+        assertEquals(null, saved.value)
+        type("435")
+        assertEquals(435.0, saved.value)
+    }
+
+    @Test
+    fun aSecondInputForTheSameNumberDoesNotChangeWhatIsTyped() {
+        val saved = Signal<Double?>(null)
+        root(Theme(id = "unitTest")) {
+            col {
+                numberInput { content bind saved }
+                numberInput { view = this; content bind saved }
+            }
+        }
+        type("1234.1234567")
+        assertEquals("1,234.1234567|", textWithCaret)
+        assertEquals(1234.1234567, saved.value)
+    }
 }

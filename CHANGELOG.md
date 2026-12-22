@@ -147,6 +147,8 @@
   shares it, and nothing outside. Issues don't yet also show once a field is left, as that needs a focus-lost hook.
 - `NumberInput` and `Double.toStringNoExponential()` write numbers that round up to a whole number correctly: `4.35 * 100` is
   "435", not "434.1". A small negative number that rounds to zero is "0", not "-0".
+- A `NumberInput` that allows decimals no longer rounds the number it's bound to when code sets one with more digits than
+  it shows.
 
 ### Views
 
