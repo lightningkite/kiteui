@@ -16,17 +16,20 @@ import com.lightningkite.kiteui.views.l2.field
 import com.lightningkite.kiteui.views.dynamicTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.serializer
 import java.io.File
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class SsrContextTest {
-    init {
-        Dispatchers.setMain(Dispatchers.IO)
-    }
+    @BeforeTest fun replaceMain() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
+    @AfterTest fun restoreMain() { Dispatchers.resetMain() }
 
     @Test
     fun testBasicRendering() {

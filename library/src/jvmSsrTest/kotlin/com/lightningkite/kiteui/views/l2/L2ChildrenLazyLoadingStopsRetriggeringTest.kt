@@ -17,6 +17,7 @@ import com.lightningkite.reactive.core.Signal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -56,7 +57,7 @@ class L2ChildrenLazyLoadingStopsRetriggeringTest {
     @OptIn(InternalKiteUi::class, ExperimentalCoroutinesApi::class, OverrideOnly::class)
     @Test
     fun loadMoreIsNotRetriggeredWhileListSizeIsUnchanged() {
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        Dispatchers.setMain(UnconfinedTestDispatcher())
         try {
             val context = ElementContext("/")
             val root = Frame(context)

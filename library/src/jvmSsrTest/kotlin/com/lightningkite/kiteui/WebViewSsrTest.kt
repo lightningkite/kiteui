@@ -11,7 +11,11 @@ import com.lightningkite.kiteui.views.direct.col
 import com.lightningkite.kiteui.views.direct.webView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,9 +31,8 @@ import kotlin.test.assertTrue
  * would let framed content close the attribute and write markup into the embedding page itself.
  */
 class WebViewSsrTest {
-    init {
-        Dispatchers.setMain(Dispatchers.IO)
-    }
+    @BeforeTest fun replaceMain() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
+    @AfterTest fun restoreMain() { Dispatchers.resetMain() }
 
     private fun renderHtml(build: ViewWriter.() -> Unit): String {
         val writer = Frame(ElementContext("/"))

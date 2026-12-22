@@ -14,18 +14,21 @@ import com.lightningkite.kiteui.views.card
 import com.lightningkite.kiteui.views.direct.col
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertTrue
 
 class MarkdownRendererTest {
-    init {
-        Dispatchers.setMain(Dispatchers.IO)
-    }
+    @BeforeTest fun replaceMain() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
+    @AfterTest fun restoreMain() { Dispatchers.resetMain() }
 
     // Rich text asks the app's routes whether a link stays in the app.
     private val everyPathIsAPage = PageNavigator { Routes(parsers = listOf { Page.Empty }, renderers = mapOf()) }

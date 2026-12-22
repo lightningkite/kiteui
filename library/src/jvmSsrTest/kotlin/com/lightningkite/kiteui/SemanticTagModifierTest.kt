@@ -7,7 +7,11 @@ import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -20,9 +24,8 @@ import kotlin.test.assertEquals
  * to a tagged element silently does nothing.
  */
 class SemanticTagModifierTest {
-    init {
-        Dispatchers.setMain(Dispatchers.IO)
-    }
+    @BeforeTest fun replaceMain() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
+    @AfterTest fun restoreMain() { Dispatchers.resetMain() }
 
     @Test
     fun weightAndStretchFlowThroughTagWrapper() {

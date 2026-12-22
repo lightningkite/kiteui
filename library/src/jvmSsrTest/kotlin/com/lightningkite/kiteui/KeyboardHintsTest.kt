@@ -5,7 +5,12 @@ import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.Frame
 import com.lightningkite.kiteui.views.direct.textInput
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -16,10 +21,10 @@ import kotlin.test.assertTrue
  * See KeyboardHints.ext.kt `applyKeyboardHints`. Fields with no explicit autocomplete hint must emit
  * `autocomplete="off"`, and the one-time-code token must be emitted.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class KeyboardHintsTest {
-    init {
-        Dispatchers.setMain(Dispatchers.IO)
-    }
+    @BeforeTest fun replaceMain() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
+    @AfterTest fun restoreMain() { Dispatchers.resetMain() }
 
     private fun renderInput(hints: KeyboardHints = KeyboardHints()): String {
         val context = ElementContext("/")

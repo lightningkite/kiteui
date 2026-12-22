@@ -4,7 +4,12 @@ import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.l2.field
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -15,10 +20,10 @@ import kotlin.test.assertNull
  * A generated `<label for=...>` must point at the inner `<textarea>`, not the wrapper `<div>`,
  * otherwise clicking the label does not focus the control and screen readers don't associate them.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TextAreaLabelTest {
-    init {
-        Dispatchers.setMain(Dispatchers.IO)
-    }
+    @BeforeTest fun replaceMain() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
+    @AfterTest fun restoreMain() { Dispatchers.resetMain() }
 
     private fun FutureElement.findAll(tag: String): List<FutureElement> =
         (if (this.tag == tag) listOf(this) else emptyList()) + children.flatMap { it.findAll(tag) }

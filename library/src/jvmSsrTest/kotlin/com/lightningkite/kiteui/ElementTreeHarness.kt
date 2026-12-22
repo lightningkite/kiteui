@@ -8,6 +8,7 @@ import com.lightningkite.kiteui.views.direct.Frame
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.setMain
 
 /**
@@ -116,7 +117,7 @@ fun elementTree(
     rootTheme: Theme = ElementTestTheme,
     content: ViewWriter.() -> Unit,
 ): ElementTreeHandle {
-    Dispatchers.setMain(Dispatchers.Unconfined)
+    Dispatchers.setMain(UnconfinedTestDispatcher())
     try {
         val context = ElementContext("/")
         val root = Frame(context)
