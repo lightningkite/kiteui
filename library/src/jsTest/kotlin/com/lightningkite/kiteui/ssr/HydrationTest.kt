@@ -1,9 +1,14 @@
 package com.lightningkite.kiteui.ssr
 
+import com.lightningkite.kiteui.models.rem
+import com.lightningkite.kiteui.views.ElementContext
 import com.lightningkite.kiteui.views.FutureElement
+import com.lightningkite.kiteui.views.direct.RowOrCol
+import com.lightningkite.kiteui.views.direct.text
 import kotlinx.browser.document
 import org.w3c.dom.Element
 import org.w3c.dom.HTMLElement
+import org.w3c.dom.asList
 import kotlin.test.*
 
 class HydrationTest {
@@ -52,6 +57,24 @@ class HydrationTest {
         assertSame(ssrElement, future.element, "FutureElement should reference the SSR element")
         assertEquals("test-div", future.id, "ID should be preserved")
         assertTrue(future.classes.contains("existing-class"), "Classes should be preserved")
+    }
+
+    // The server had only the first row, so it left that one without a gap.
+    @Test
+    fun addingToAHydratedColumnReplacesTheMarginsTheServerWrote() {
+        val column = RowOrCol(ElementContext("/"))
+        column.gap = 2.rem
+        column.text("a")
+        column.text("b")
+        val serverColumn = document.createElement("div") as HTMLElement
+        val serverRow = document.createElement(column.native.children[0].tag) as HTMLElement
+        serverRow.style.marginBottom = "0px"
+        serverColumn.appendChild(serverRow)
+
+        assertTrue(column.native.hydrateRecursive(serverColumn))
+        column.text("c")
+
+        assertEquals(listOf("2rem", "2rem", "0px"), serverColumn.children.asList().map { (it as HTMLElement).style.marginBottom })
     }
 
     @Test

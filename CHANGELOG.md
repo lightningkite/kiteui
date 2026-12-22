@@ -158,10 +158,11 @@
 
 ### Performance (web)
 
-- Filling or updating a long `colOf` no longer costs time proportional to the square of its length: with 1000 rows,
-  filling takes under half as long and changing the rows is about twenty times faster.
-- Showing or hiding many animated views at once, such as filling an animated `colOf`, lays the page out a few times
+- Long columns and `colOf` lists change faster. Filling a `colOf` with 1000 rows takes under half the script time it did.
+  Giving 1000 rows of a `colOf` without an `id` new contents takes about 8 ms instead of 160.
+- Showing or hiding many animated views at once, such as filling a `colOf` with an `id`, lays the page out a few times
   instead of once per view.
+- The "Child order inconsistency" console warning is only checked for when `debugMode` is on.
 
 ### Navigation
 

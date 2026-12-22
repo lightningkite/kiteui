@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui
 
+import com.lightningkite.kiteui.models.ThemeDerivation
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.RowOrCol
@@ -57,6 +58,33 @@ class ColumnGapTest {
         assertMargins(column, themeGap, "0")
         column.children[1].shown = true
         assertMargins(column, themeGap, themeGap, "0")
+    }
+
+    @Test
+    fun removingAChild() {
+        val column = column("a", "b", "c") {
+            removeChild(1)
+            text("d")
+        }
+        assertMargins(column, themeGap, themeGap, "0")
+    }
+
+    @Test
+    fun addingAfterRemovingTheLastChild() {
+        val column = column("a", "b", "c") {
+            removeChild(2)
+            text("d")
+        }
+        assertMargins(column, themeGap, themeGap, "0")
+    }
+
+    @Test
+    fun aThemeWithAnotherGapReachesEveryChild() {
+        val column = column("a", "b", "c") {
+            themeChoice = ThemeDerivation { it.copy(id = "wide", gap = 5.rem).withBack }
+        }
+        val gap = 5.rem.value.toString()
+        assertMargins(column, gap, gap, "0")
     }
 
     @Test
