@@ -40,4 +40,11 @@ class ExternalServicesTest {
         assertFailsWith<IllegalArgumentException> { services.openLink(" java\nscript:void(0)", newTab = false) }
         assertEquals(listOf(), opened)
     }
+
+    @Test
+    fun aSocketsLogTagLeavesOutTheQuery() {
+        val socket = WebSocketWrapper(org.w3c.dom.WebSocket("ws://localhost:18459/live?token=abc"))
+        socket.close(1000, "")
+        assertEquals("WS to ws://localhost:18459/live", socket.log!!.tag)
+    }
 }

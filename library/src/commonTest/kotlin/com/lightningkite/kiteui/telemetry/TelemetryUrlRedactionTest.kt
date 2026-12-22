@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.telemetry
 
+import com.lightningkite.services.telemetry.TelemetryAttributes
 import com.lightningkite.services.telemetry.TelemetryKeys
 
 import com.lightningkite.kiteui.HttpMethod
@@ -68,5 +69,28 @@ class TelemetryUrlRedactionTest {
         val span = t.recordedSpans().single()
         val host = span.attributes[TelemetryKeys.Server.address]
         assertEquals("example.com", host, "host should be unaffected when '@' appears only in the path")
+    }
+
+    @Test
+    fun urlsInMessagesAndStackTracesAreRecordedWithoutQueryOrCredentials() {
+        val t = testTelemetry()
+        t.reportError(
+            Exception("Could not reach https://user:s3cr3t@example.com/api?token=abc", Exception("wss://example.com/live?token=abc failed")),
+            TelemetryAttributes.empty,
+        )
+
+        val log = t.recordedLogs().single()
+        assertEquals("Could not reach https://example.com/api", log.message)
+        assertEquals("Could not reach https://example.com/api", log.error!!.message)
+        for ((message, recorded) in listOf(
+            "Fail to fetch /api?q=O'Brien(x)&token=abc" to "Fail to fetch /api",
+            "https://user:p@ss@example.com/api#abc failed" to "https://example.com/api failed",
+            "at f (https://example.com/app.js?v=9:10:512)" to "at f (https://example.com/app.js:10:512)",
+            "Is it ready? 1/2 done" to "Is it ready? 1/2 done",
+        )) {
+            t.reportError(Exception(message), TelemetryAttributes.empty)
+            assertEquals(recorded, t.recordedLogs().last().message)
+        }
+        assertFalse("abc" in log.error!!.stacktrace || "s3cr3t" in log.error!!.stacktrace, log.error!!.stacktrace)
     }
 }

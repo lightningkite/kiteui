@@ -217,7 +217,7 @@ public class Telemetry(
 
     // Claude: straight to the outbox rather than through enqueue, which may launch an upload the dying process can't finish.
     private fun recordCrash(throwable: Throwable) {
-        outbox.add(RecordedLog(Clock.System.now(), LogLevel.Error, throwable.message ?: throwable::class.simpleName ?: "Crash",
+        outbox.add(RecordedLog(Clock.System.now(), LogLevel.Error, throwable.message?.withoutUrlDetails() ?: throwable::class.simpleName ?: "Crash",
             attributesFor(null) + telemetryAttributesOf(TelemetryKeys.Exception.escaped to true), error = throwable.toRecordedError()))
         outbox.persist(durably = true)
     }
@@ -231,7 +231,7 @@ public class Telemetry(
     }
 
     private fun log(level: LogLevel, message: String, attributes: TelemetryAttributes, error: RecordedError? = null) = enqueue {
-        add(RecordedLog(Clock.System.now(), level, message, attributes, error = error))
+        add(RecordedLog(Clock.System.now(), level, message.withoutUrlDetails(), attributes, error = error))
     }
 
     private fun event(name: String, attributes: TelemetryAttributes) =
@@ -412,9 +412,16 @@ private fun String.looksLikeAnId(): Boolean =
         (length >= 16 && all { it.digitToIntOrNull(16) != null || it == '-' }) ||
         (length >= 20 && any { it.isUpperCase() } && any { it.isLowerCase() } && any { it.isDigit() })
 
+private val urlCredentials = Regex("""(\w://)[^\s/?#]*@""")
+// Leaves the `:line:column)` that ends a JavaScript stack frame.
+private val urlQuery = Regex("""(/[^\s?#]*)[?#]\S*?(?=(?::\d+:\d+)?\)?(?:\s|$))""")
+
+/** Shortens the URLs in an error to what [TelemetryKeys.Url.path] and [TelemetryKeys.Server.address] would record. */
+private fun String.withoutUrlDetails(): String = replace(urlCredentials, "$1").replace(urlQuery, "$1")
+
 private fun Throwable.toRecordedError(): RecordedError = RecordedError(
     type = this::class.simpleName ?: "Unknown",
-    message = message ?: "",
-    stacktrace = stackTraceToString(),
+    message = message?.withoutUrlDetails() ?: "",
+    stacktrace = stackTraceToString().withoutUrlDetails(),
     fingerprint = CrashFingerprint.generate(this),
 )
