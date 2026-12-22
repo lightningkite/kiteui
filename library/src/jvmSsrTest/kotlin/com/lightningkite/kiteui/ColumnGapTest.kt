@@ -76,6 +76,13 @@ class ColumnGapTest {
     }
 
     @Test
+    fun removingTheLastChildMovesTheEnd() {
+        val column = column("a", "b", "c")
+        column.removeChild(2)
+        assertMargins(column, themeGap, "0")
+    }
+
+    @Test
     fun addingAfterRemovingTheLastChild() {
         val column = column("a", "b", "c") {
             removeChild(2)

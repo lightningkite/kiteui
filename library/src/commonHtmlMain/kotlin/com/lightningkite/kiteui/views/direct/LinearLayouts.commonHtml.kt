@@ -124,8 +124,7 @@ public actual class RowOrCol actual constructor(context: ElementContext) : Nativ
 
     override fun nativeRemoveChild(index: Int) {
         super.nativeRemoveChild(index)
-        rerunOptimizedBottomMarginCalc()
-        if (children[index] === childWithoutGap) childWithoutGap = null
+        rerunOptimizedBottomMarginCalc(leaving = children[index])
     }
 
     @OverrideOnly
@@ -135,22 +134,19 @@ public actual class RowOrCol actual constructor(context: ElementContext) : Nativ
     }
 
     private var appliedGap: String? = null
-    private var appliedTo: Any? = null
     private var childWithoutGap: Element? = null
 
-    internal fun rerunOptimizedBottomMarginCalc() {
+    /** @param leaving a child being removed, which is still in [children] */
+    internal fun rerunOptimizedBottomMarginCalc(leaving: Element? = null) {
         if (complex) return
 
-        val newLastShownElement = children.lastOrNull { it.native.attributes.hidden != true }
+        val newLastShownElement = children.lastOrNull { it !== leaving && it.native.attributes.hidden != true }
         val amnt = (gap ?: theme.gap).value.toString()
         // Only what changed: this runs for every child added, shown or hidden, so writing every margin each time makes
         // filling or updating a long column quadratic.
-        // Hydrating swaps in an element that has the margins the server wrote, so those are all written again.
-        val element = native.actualElementForLeakTracking
-        if (amnt != appliedGap || element !== appliedTo) {
+        if (amnt != appliedGap) {
             for (child in children) child.native.style.marginBottom = amnt
             appliedGap = amnt
-            appliedTo = element
         } else if (newLastShownElement !== childWithoutGap) {
             childWithoutGap?.native?.style?.marginBottom = amnt
         }
