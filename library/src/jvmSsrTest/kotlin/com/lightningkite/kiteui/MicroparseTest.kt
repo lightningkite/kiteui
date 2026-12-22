@@ -122,4 +122,21 @@ class MicroparseTest {
             assertEquals(mapOf("attr" to "x", "attr2" to ""), kvs)
         }
     }
+
+    private fun rendered(html: String) = html.parseMinimalHtmlNodes().onEach { it.secure() }.joinToString("")
+
+    @Test
+    fun characterReferencesInAttributesMeanTheSameAfterRendering() {
+        assertEquals("<a href=\"/search?a=1&amp;b=2\">x</a>", rendered("<a href=\"/search?a=1&amp;b=2\">x</a>"))
+        assertEquals("<a href=\"/search?a=1&amp;b=2\">x</a>", rendered("<a href=\"/search?a=1&b=2\">x</a>"))
+        assertEquals("<a href=\"/search?a=1&amp;lt=2&amp;gte=3&amp;amplitude=4\">x</a>", rendered("<a href=\"/search?a=1&lt=2&gte=3&amplitude=4\">x</a>"))
+        assertEquals("<a href=\"/a:b\">x</a>", rendered("<a href=\"&#x2F;a&#58b\">x</a>"))
+    }
+
+    @Test
+    fun unsupportedLinksAreRemovedHoweverTheyAreWritten() {
+        for (href in listOf("other&#58;thing", "oth&#101;r:thing", "oth&#x65;r:thing", "oth&#0000101r:thing")) {
+            assertEquals("<a >x</a>", rendered("<a href=\"$href\">x</a>"), href)
+        }
+    }
 }

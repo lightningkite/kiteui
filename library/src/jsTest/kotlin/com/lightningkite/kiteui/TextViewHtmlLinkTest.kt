@@ -58,4 +58,22 @@ class TextViewHtmlLinkTest {
         assertFalse(click("<a href=\"/Product/1\">the product</a>", ctrlKey = true))
         assertEquals(listOf(), navigator.stack.value)
     }
+
+    private fun anchor(html: String): HTMLAnchorElement {
+        lateinit var view: TextView
+        root(Theme(id = "unitTest")) {
+            context.pageNavigator = navigator
+            col { text { view = this; setBasicHtmlContent(html) } }
+        }
+        return (view.native.element as HTMLElement).querySelector("a") as HTMLAnchorElement
+    }
+
+    @Test
+    fun characterReferencesInAnAddressAreDecodedOnce() {
+        assertEquals("?a=1&b=2", anchor("<a href=\"https://example.com/?a=1&amp;b=2\">x</a>").search)
+        assertEquals("?a=1&copy=2", anchor("<a href=\"https://example.com/?a=1&copy=2\">x</a>").search)
+        for (href in listOf("other&#58;thing", "other&colon;thing", "oth&#101;r:thing", "oth&Tab;er:thing")) {
+            assertTrue(anchor("<a href=\"$href\">x</a>").protocol in setOf("http:", ":", ""), href)
+        }
+    }
 }

@@ -53,13 +53,8 @@ public sealed interface MinimalHtmlNode {
             "target",
         )
 
-        /**
-         * Escapes an attribute value for emission inside double quotes.
-         *
-         * `&` is deliberately left alone: it cannot terminate a quoted attribute, and
-         * escaping it would corrupt query strings that already contain entities.
-         */
         internal fun escapeAttribute(value: String): String = value
+            .replace("&", "&amp;")
             .replace("\"", "&quot;")
             .replace("<", "&lt;")
             .replace(">", "&gt;")
@@ -101,6 +96,28 @@ public sealed interface MinimalHtmlNode {
     public data class Text(val content: String) : MinimalHtmlNode {
         override fun toString(): String = content
         override fun secure() {}
+    }
+}
+
+private val characterReference = Regex("&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|(amp|lt|gt|quot|apos);)")
+
+/**
+ * Decodes the character references in an attribute value.
+ *
+ * Any it doesn't know stay as they are, and are then text to the browser too, since `escapeAttribute` escapes their `&`.
+ */
+private fun String.decodeCharacterReferences(): String = replace(characterReference) {
+    val (hex, decimal, name) = it.destructured
+    when (name) {
+        "amp" -> "&"
+        "lt" -> "<"
+        "gt" -> ">"
+        "quot" -> "\""
+        "apos" -> "'"
+        else -> {
+            val code = if (hex.isEmpty()) decimal.toIntOrNull() else hex.toIntOrNull(16)
+            if (code != null && code <= 0xFFFF) code.toChar().toString() else it.value
+        }
     }
 }
 
@@ -231,7 +248,7 @@ internal inline fun String.analyzeTagInside(out: (tagName: String, start: Boolea
                 if (tagName == null) {
                     tagName = built
                 } else if (currentIsValue) {
-                    kvs[lastBuilt] = built
+                    kvs[lastBuilt] = built.decodeCharacterReferences()
                 } else {
                     kvs[built] = ""
                 }
@@ -251,7 +268,7 @@ internal inline fun String.analyzeTagInside(out: (tagName: String, start: Boolea
         if (tagName == null) {
             tagName = built
         } else if (currentIsValue) {
-            kvs[lastBuilt] = built
+            kvs[lastBuilt] = built.decodeCharacterReferences()
         } else {
             kvs[built] = ""
         }
