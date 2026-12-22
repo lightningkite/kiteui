@@ -1,22 +1,18 @@
 package com.lightningkite.kiteui
 
+import com.lightningkite.reactive.core.AppJob
+import com.lightningkite.reactive.core.AppScope
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicInt
-import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
-import kotlin.concurrent.atomics.update
-import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.resetMain
@@ -28,25 +24,17 @@ import kotlinx.coroutines.withTimeout
 /**
  * [retryWebSocket]'s keepalive runs on main, so a socket nobody uses any more must stop waking it.
  *
- * Main is replaced by a dispatcher that remembers every coroutine dispatched to it; once the socket is
- * closed or released, none of them may still be alive.  Asking the coroutines rather than counting
- * dispatches keeps stray timers from other tests out of it.  Real time rather than virtual, because
- * the ping loop judges silence by [clockMillis].
+ * That loop is an [AppScope] coroutine, so once the socket is closed or released, [AppJob] may have no more
+ * active children than before the test.  Real time rather than virtual, because the ping loop judges silence
+ * by [clockMillis].
  */
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalAtomicApi::class)
 class RetryWebSocketPingTest {
 
-    private val mainJobs = AtomicReference(setOf<Job>())
-    private val recordingMain = object : CoroutineDispatcher() {
-        val inner = Dispatchers.Default.limitedParallelism(1)
-        override fun dispatch(context: CoroutineContext, block: Runnable) {
-            context[Job]?.let { job -> mainJobs.update { it + job } }
-            inner.dispatch(context, block)
-        }
-    }
-    private fun aliveOnMain() = mainJobs.load().filter { it.isActive }
+    private val startedElsewhere = AppJob.children.toSet()
+    private fun aliveOnMain() = AppJob.children.filter { it.isActive && it !in startedElsewhere }.toList()
 
-    @BeforeTest fun replaceMain() { Dispatchers.setMain(recordingMain) }
+    @BeforeTest fun replaceMain() { Dispatchers.setMain(Dispatchers.Default.limitedParallelism(1)) }
     @AfterTest fun restoreMain() { Dispatchers.resetMain() }
 
     /**
