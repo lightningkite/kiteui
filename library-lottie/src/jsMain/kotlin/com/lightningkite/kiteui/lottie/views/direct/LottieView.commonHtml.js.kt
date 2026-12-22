@@ -5,6 +5,7 @@ package com.lightningkite.kiteui.lottie.views.direct
 import com.lightningkite.kiteui.lottie.models.LottieRaw
 import com.lightningkite.kiteui.lottie.models.LottieRemote
 import com.lightningkite.kiteui.reactive.AppState
+import com.lightningkite.reactive.context.onRemove
 import com.lightningkite.reactive.core.*
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -70,6 +71,10 @@ internal actual val LottieView.nativeProgress: MutableReactive<Float>
     }
 
 internal actual fun LottieView.nativeInit() {
+    onRemove {
+        animationInstance?.destroy()
+        animationInstance = null
+    }
     native.onElement { element ->
         try {
             val lib = lottieLib

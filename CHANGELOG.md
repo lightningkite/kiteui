@@ -163,6 +163,8 @@
 - Showing or hiding many animated views at once, such as filling a `colOf` with an `id`, lays the page out a few times
   instead of once per view.
 - The "Child order inconsistency" console warning is only checked for when `debugMode` is on.
+- `LottieView` and `MapView` stop when they are removed. An animation used to keep running, and a map kept its
+  WebGL context, after leaving the page, and both kept the whole page in memory.
 
 ### Navigation
 

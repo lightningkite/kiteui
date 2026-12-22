@@ -21,6 +21,7 @@ import com.lightningkite.kiteui.views.NativeElement
 import com.lightningkite.kiteui.map.maplibre.Map as MapLibreMap
 import com.lightningkite.kiteui.map.maplibre.setWorkerUrl
 import com.lightningkite.reactive.context.awaitOnce
+import com.lightningkite.reactive.context.onRemove
 import com.lightningkite.reactive.core.LateInitSignal
 import com.lightningkite.reactive.extensions.value
 import com.lightningkite.services.data.GeoCoordinate
@@ -177,6 +178,14 @@ actual class MapView actual constructor(
         native.id = "maplibre-map"
 
         injectMapLibreCss()
+
+        onRemove {
+            val mapLibre = map.state.getOrNull() ?: return@onRemove
+            // MapLibre can throw on any call after remove(), so nothing may reach it from here on.
+            isStyleLoaded = false
+            map.unset()
+            mapLibre.remove()
+        }
 
         native.onElement {
             map.value = MapLibreMap(preInit.toOptions(it, disableAttribution, interactive)).apply {

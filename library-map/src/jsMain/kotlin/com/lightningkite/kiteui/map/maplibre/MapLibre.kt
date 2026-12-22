@@ -154,6 +154,9 @@ internal external class Map(options: Options) {
     /** Defined at https://github.com/maplibre/maplibre-gl-js/blob/v6.12.0/src/ui/map.ts#L3693 */
     fun setLayoutProperty(layerId: String, name: String, value: Any?, options: Any? = definedExternally): Map
 
+    /** Defined at https://github.com/maplibre/maplibre-gl-js/blob/v6.12.0/src/ui/map.ts#L4526 */
+    fun remove()
+
     /** Defined at https://github.com/maplibre/maplibre-gl-js/blob/v6.12.0/src/ui/map.ts#L84 */
     @JsPlainObject
     interface Options {
