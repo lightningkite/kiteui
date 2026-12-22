@@ -9,6 +9,7 @@ import com.lightningkite.kiteui.navigation.mainPageNavigator
 import com.lightningkite.kiteui.navigation.pageNavigator
 import com.lightningkite.kiteui.views.ViewWriter
 import com.lightningkite.kiteui.views.direct.col
+import kotlinx.coroutines.withContext
 
 /**
  * Function type for custom app wrappers.
@@ -97,6 +98,9 @@ public class SsrRouter(
      * If an appWrapper is configured, it will be used to render the full app shell
      * with navigation. Otherwise, pages are rendered directly.
      *
+     * Like all KiteUI code, everything but step 3's loading and [SsrPreloadable.preload] runs on the main thread,
+     * so pages render one at a time, however many are waiting for data.
+     *
      * Also supports legacy [SsrPreloadable] interface for backwards compatibility.
      *
      * @param page The Page to render
@@ -114,45 +118,47 @@ public class SsrRouter(
         // Legacy support: Call preload if the page implements SsrPreloadable
         page.asPreloadable()?.preload(context)
 
-        // Single render - creates reactive structure with bindings
-        // ssrResource() calls during render will register resources and start loading
-        context.render {
-            // Create the navigator for SSR
-            val navigator = PageNavigator { routes }
+        return withContext(ssrMainThread) {
+            // Single render - creates reactive structure with bindings
+            // ssrResource() calls during render will register resources and start loading
+            context.render {
+                // Create the navigator for SSR
+                val navigator = PageNavigator { routes }
 
-            // Set the current page in the navigator stack
-            navigator.reset(page)
+                // Set the current page in the navigator stack
+                navigator.reset(page)
 
-            // Set navigators on the ViewWriter context
-            // (qualified with `this.` because the outer `context: SsrContext` local shadows the receiver's `context` property)
-            this.context.pageNavigator = navigator
-            this.context.mainPageNavigator = navigator
+                // Set navigators on the ViewWriter context
+                // (qualified with `this.` because the outer `context: SsrContext` local shadows the receiver's `context` property)
+                this.context.pageNavigator = navigator
+                this.context.mainPageNavigator = navigator
 
-            if (appWrapper != null) {
-                // Use the app wrapper for full navigation shell
-                // Don't use theme.onNext here - SsrContext's willAddChild sets SetAsBase(theme)
-                // which correctly uses withBackNoPadding (background but no padding on root)
-                appWrapper(navigator)
-            } else {
-                // Render page directly without navigation
-                col {
-                    with(page) {
-                        render()
+                if (appWrapper != null) {
+                    // Use the app wrapper for full navigation shell
+                    // Don't use theme.onNext here - SsrContext's willAddChild sets SetAsBase(theme)
+                    // which correctly uses withBackNoPadding (background but no padding on root)
+                    appWrapper(navigator)
+                } else {
+                    // Render page directly without navigation
+                    col {
+                        with(page) {
+                            render()
+                        }
                     }
                 }
             }
-        }
 
-        try {
-            // Await all discovered resources
-            // Reactive bindings auto-update the FutureElement tree when resources load
-            context.awaitAllResources()
+            try {
+                // Await all discovered resources
+                // Reactive bindings auto-update the FutureElement tree when resources load
+                context.awaitAllResources()
 
-            // Serialize the now-complete tree (with updated reactive values) + resource data
-            val result = context.serialize()
-            return document.render(result, context.exportResourceData())
-        } finally {
-            context.cancel()
+                // Serialize the now-complete tree (with updated reactive values) + resource data
+                val result = context.serialize()
+                document.render(result, context.exportResourceData())
+            } finally {
+                context.cancel()
+            }
         }
     }
 

@@ -11,6 +11,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.serialization.KSerializer
@@ -124,11 +127,14 @@ public class SsrResource<T : Any>(
      * Start loading (non-blocking).
      * Called automatically during SSR registration.
      */
-    public fun startLoading(scope: CoroutineScope) {
+    public fun startLoading(scope: CoroutineScope): Unit = startLoading(scope, loadIn = EmptyCoroutineContext)
+
+    /** Runs the loader in [loadIn], and publishes its result in [scope]. */
+    internal fun startLoading(scope: CoroutineScope, loadIn: CoroutineContext) {
         if (loadJob != null) return
         loadJob = scope.launch {
             try {
-                val result = loader()
+                val result = withContext(loadIn) { loader() }
                 _state.value = ReactiveState(result)
             } catch (e: Exception) {
                 _state.value = ReactiveState.exception<T>(e)

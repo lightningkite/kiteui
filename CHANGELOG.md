@@ -243,6 +243,13 @@ against.
 - **Binary frames were sent with `fin = false`,** announcing a fragmented message whose continuation
   never came. They are now sent as the single complete frames they are.
 
+### Server-side rendering
+
+- **Pages render on `Dispatchers.Main`, one at a time.** They rendered on the caller's thread while `remember` calculated
+  on the main one, so a render could throw `ConcurrentModificationException` or leave out content, more often with several
+  at once. `ssrResource` loaders and `SsrPreloadable.preload` still run elsewhere and in parallel. Page code that
+  blocks now holds up every render.
+
 ### Testing
 
 - **Networking tests now run on all four platforms against a local server.** `networkTest` in

@@ -53,17 +53,13 @@ public class SsrContext(
         "Viewport height is unavailable during SSR; structural (DOM-shape) responsiveness must be " +
             "CSS-only - use CSS media queries or the coarse Platform hint instead."
     )
-    /** The coroutine scope for loading SsrResource data */
-    private val loadingScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
-    /** The coroutine scope for view rendering (unconfined so reactive updates run synchronously) */
-    private val renderScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    /** The coroutine scope for view rendering and for applying loaded data to it, both on the [ssrMainThread] */
+    private val renderScope = CoroutineScope(SupervisorJob() + ssrMainThread)
 
     /** Cancel all coroutines started during rendering. Call this after serialize() is done. */
     internal fun cancel() {
         // Shut down the element tree first so onRemove callbacks fire before scopes are cancelled
         renderedFrame?.onShutdown()
-        loadingScope.cancel()
         renderScope.cancel()
     }
 
@@ -88,8 +84,7 @@ public class SsrContext(
     init {
         // Register this context as the SSR resource registry
         elementContext.ssrResourceRegistry = this
-        // Use Unconfined dispatcher for synchronous reactive scope execution in SSR
-        elementContext.ssrDispatcher = Dispatchers.Unconfined
+        elementContext.ssrDispatcher = ssrMainThread
     }
 
     /**
@@ -101,7 +96,7 @@ public class SsrContext(
         // component's reactive bindings, producing incomplete SSR HTML with no error.
         check(resource.key !in resources) { "Duplicate SsrResource key: '${resource.key}' - keys must be unique per page" }
         resources[resource.key] = resource
-        resource.startLoading(loadingScope)
+        resource.startLoading(renderScope, loadIn = Dispatchers.Default)
     }
 
     /**
@@ -112,8 +107,7 @@ public class SsrContext(
         resources.values.forEach { resource ->
             resource.awaitLoaded()
         }
-        // Brief delay to ensure all reactive bindings have propagated
-        // This gives the Unconfined dispatcher time to process queued updates
+        // Let the bindings already queued on the main thread run
         delay(1)
     }
 
@@ -146,8 +140,7 @@ public class SsrContext(
      * Builds the component tree but defers HTML serialization.
      * Call [serialize] after awaiting resources to get the final HTML.
      *
-     * Uses Dispatchers.Unconfined so reactive updates happen synchronously
-     * when resources complete loading.
+     * Call this on the [ssrMainThread].
      *
      * The userAgent from this SsrContext is set during rendering so that
      * Platform.probablyAppleUser returns correct values for the client.

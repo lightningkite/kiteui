@@ -98,6 +98,8 @@ val router = SsrRouter(routes = AutoRoutes, theme = appTheme, appWrapper = { nav
 val html: String = router.renderOrFallbackWithPreload("/docs/getting-started")
 ```
 
+Pages render on `Dispatchers.Main`, one at a time, so page code must not block; `ssrResource` loaders and `SsrPreloadable.preload` run elsewhere and at the same time.  Add `kotlinx-coroutines-swing` to the server so there is a main dispatcher.
+
 Use `ssrResource("key") { load() }` for data that should load on the server and be embedded in the page.  See `SsrServer.kt` and `SsrPrerender.kt` in [`example-app/src/jvmSsrMain`](../example-app/src/jvmSsrMain/kotlin/com/lightningkite/mppexampleapp/).
 
 ### Drive or screenshot a desktop app with no display
