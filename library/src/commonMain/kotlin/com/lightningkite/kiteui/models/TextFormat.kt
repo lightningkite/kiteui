@@ -2,7 +2,7 @@ package com.lightningkite.kiteui.models
 
 import kotlin.math.abs
 import kotlin.math.pow
-import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /**
  * Defines a string transformation, but in a way that text selection can be transformed
@@ -77,18 +77,18 @@ public data class ReformattedWithSelection(val text: String, val selection: IntR
 
 
 public fun Double.toStringNoExponential(): String {
-    // Sign is handled separately since toLong() drops it for magnitudes under 1 (e.g. -0.5 -> 0)
-    // and rem(1) keeps the dividend's sign, which otherwise corrupts the fractional digits below.
-    val negative = this < 0.0
-    val abs = abs(this)
-    val preDecimal = abs.toLong().toString()
-    val r = abs.rem(1)
-    if (r == 0.0) return if (negative) "-$preDecimal" else preDecimal
-    val availableDigits = 10 - preDecimal.length
-    val postDecimal = r.times(10.0.pow(availableDigits)).roundToInt()
-    val result = if (postDecimal == 0) preDecimal
-    else preDecimal + "." + postDecimal.toString().padStart(availableDigits, '0').trimEnd('0')
-    return if (negative) "-$result" else result
+    require(isFinite()) { "Only finite numbers can be written as digits, not $this" }
+    // The sign is added last: -0.5 has none in its whole part.
+    val magnitude = abs(this)
+    val decimals = (10 - magnitude.toLong().toString().length).coerceAtLeast(0)
+    val scaled = magnitude * 10.0.pow(decimals)
+    // On iOS, roundToLong() changes odd whole numbers above 2^52.
+    val rounded = if (scaled.rem(1) == 0.0) scaled.toLong() else scaled.roundToLong()
+    val digits = rounded.toString().padStart(decimals + 1, '0')
+    val whole = digits.dropLast(decimals)
+    val fraction = digits.takeLast(decimals).trimEnd('0')
+    val unsigned = if (fraction.isEmpty()) whole else "$whole.$fraction"
+    return if (this < 0) "-$unsigned" else unsigned
 }
 
 private fun groupThousands(digits: String): String =

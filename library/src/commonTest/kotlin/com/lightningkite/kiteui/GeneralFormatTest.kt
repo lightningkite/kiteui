@@ -6,6 +6,7 @@ import com.lightningkite.kiteui.models.reformatWithSelection
 import com.lightningkite.kiteui.models.toStringNoExponential
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class GeneralFormatTest {
     val testCases = listOf(
@@ -82,5 +83,38 @@ class GeneralFormatTest {
         assertEquals("-0.5", (-0.5).toStringNoExponential())
         assertEquals("-5", (-5.0).toStringNoExponential())
         assertEquals("-1224.542871", (-1224.5428713).toStringNoExponential())
+    }
+
+    @Test
+    fun roundingCarriesIntoTheWholePart() {
+        assertEquals("435", (4.35 * 100).toStringNoExponential())
+        assertEquals("-435", (4.35 * -100).toStringNoExponential())
+        assertEquals("1", 0.99999999999.toStringNoExponential())
+        assertEquals("10", 9.99999999999.toStringNoExponential())
+        assertEquals("123456790", 123456789.96.toStringNoExponential())
+        assertEquals("1234567891", 1234567890.6.toStringNoExponential())
+    }
+
+    @Test
+    fun numbersAreWrittenAsPlainDigits() {
+        assertEquals("0.05", 0.05.toStringNoExponential())
+        assertEquals("0.000000001", 0.000000001.toStringNoExponential())
+        assertEquals("0", 0.0000000001.toStringNoExponential())
+        assertEquals("123456789.5", 123456789.5.toStringNoExponential())
+        assertEquals("4503599627370497", 4503599627370497.0.toStringNoExponential())
+        assertEquals("-1000000000000000000", (-1e18).toStringNoExponential())
+        for (value in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            assertFailsWith<IllegalArgumentException> { value.toStringNoExponential() }
+        }
+    }
+
+    @Test
+    fun halfTypedNumbersStayAsTyped() {
+        for (typed in listOf("", "-", "-0", "-0.", "-0.0", "-0.05", "0", "00", "1.", "1.0", "1.00", ".", ".5", "-.", "-.5")) {
+            assertEquals(typed, TextFormat.Decimal.reformat(typed))
+        }
+        assertEquals("-", TextFormat.Integer.reformat("-"))
+        assertEquals("-1,234.", TextFormat.Decimal.reformat("-1234."))
+        assertEquals("-1,234,567", TextFormat.Integer.reformat("-1,2345,67"))
     }
 }

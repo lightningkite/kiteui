@@ -145,6 +145,8 @@
 - **New `ElementContext.submitAttempted`**, a `Signal<Boolean>`. A form's screen sets it at its top
   (`context.submitAttempted = Signal(false)`) and sets it to `true` when Save is clicked; everything inside that screen
   shares it, and nothing outside. Issues don't yet also show once a field is left, as that needs a focus-lost hook.
+- `NumberInput` and `Double.toStringNoExponential()` write numbers that round up to a whole number correctly: `4.35 * 100` is
+  "435", not "434.1".
 
 ### Views
 
