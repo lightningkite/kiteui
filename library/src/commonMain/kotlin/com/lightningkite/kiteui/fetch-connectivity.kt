@@ -5,6 +5,8 @@ import kotlin.coroutines.*
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -16,20 +18,24 @@ import kotlin.time.Instant
 
 
 public class WaitGate(permit: Boolean = false) {
+    // Waiters register on pool threads while the gate is opened from main: without the lock, a gate opened
+    // between a waiter finding it closed and registering would never resume that waiter.
+    private val lock = SynchronizedObject()
+
     public var permit: Boolean = permit
+        get() = synchronized(lock) { field }
         set(value) {
-            field = value
-            if (value) {
-                // Taken and cleared before any of them runs.  A continuation resumed here may
-                // continue on this very stack - Dispatchers.Main.immediate reports no dispatch
-                // needed, so it does - and if it comes straight back to await() it appends to this
-                // list.  Resuming while iterating it would then hand the loop the entry it just
-                // made, forever, with no suspension in between: the page simply stops.
-                val resuming = continuations.toList()
-                continuations.clear()
-                for (continuation in resuming) {
-                    continuation.resume(Unit)
-                }
+            // Taken and cleared before any of them runs.  A continuation resumed here may
+            // continue on this very stack - Dispatchers.Main.immediate reports no dispatch
+            // needed, so it does - and if it comes straight back to await() it appends to this
+            // list.  Resuming while iterating it would then hand the loop the entry it just
+            // made, forever, with no suspension in between: the page simply stops.
+            val resuming = synchronized(lock) {
+                field = value
+                if (value) takeContinuations() else emptyList()
+            }
+            for (continuation in resuming) {
+                continuation.resume(Unit)
             }
         }
     public fun permitOnce() {
@@ -37,21 +43,26 @@ public class WaitGate(permit: Boolean = false) {
         permit = false
     }
     public val continuations: MutableList<Continuation<Unit>> = ArrayList<Continuation<Unit>>()
-    public suspend fun await(): Unit {
+    public suspend fun await() {
         if (permit) return
-        else return suspendCancellableCoroutine {
-            continuations.add(it)
-            it.invokeOnCancellation { _ -> continuations.remove(it) }
+        suspendCancellableCoroutine {
+            val open = synchronized(lock) {
+                if (!permit) continuations.add(it)
+                permit
+            }
+            if (open) it.resume(Unit)
+            else it.invokeOnCancellation { _ -> synchronized(lock) { continuations.remove(it) } }
         }
     }
     public fun abandon() {
         // Taken and cleared first, for the reason given in [permit]'s setter.
-        val resuming = continuations.toList()
-        continuations.clear()
+        val resuming = synchronized(lock) { takeContinuations() }
         for (continuation in resuming) {
             continuation.resumeWithException(CancellationException("abandoned as requested"))
         }
     }
+
+    private fun takeContinuations(): List<Continuation<Unit>> = continuations.toList().also { continuations.clear() }
 }
 
 public class ConnectivityGate(
