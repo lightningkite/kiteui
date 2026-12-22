@@ -7,6 +7,7 @@ import com.lightningkite.kiteui.models.Edges
 import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.Reactive
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlin.reflect.KProperty
 
 /**
@@ -129,3 +130,9 @@ public var ElementContext.safeInsets: Reactive<Edges> by contextAddon(Constant(E
  */
 public var ElementContext.ssrDispatcher: CoroutineDispatcher? by contextAddon(null, ContextAddon.Scope.Global)
     @InternalKiteUi set
+
+/**
+ * On the server, the job of the render, whose end stops every element made for it.  Shutting down the root doesn't
+ * reach an element whose setup threw, since it was never added.
+ */
+internal var ElementContext.ssrRenderJob: Job? by contextAddon(null, ContextAddon.Scope.Global)

@@ -449,7 +449,7 @@ public abstract class NativeElementCommonCode internal constructor(override val 
         if (Element.Debugger.countInstances) Element.Debugger.recordCreated(this)
     }
 
-    private val job = SupervisorJob()
+    private val job = SupervisorJob(parent = context.ssrRenderJob)
 
     private companion object {
         // Claude: tearing down a page shuts down every element it built, and `job.cancel()` with no cause builds a

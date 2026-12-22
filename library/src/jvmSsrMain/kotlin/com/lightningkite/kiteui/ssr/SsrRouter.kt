@@ -119,36 +119,36 @@ public class SsrRouter(
         page.asPreloadable()?.preload(context)
 
         return withContext(ssrMainThread) {
-            // Single render - creates reactive structure with bindings
-            // ssrResource() calls during render will register resources and start loading
-            context.render {
-                // Create the navigator for SSR
-                val navigator = PageNavigator { routes }
+            try {
+                // Single render - creates reactive structure with bindings
+                // ssrResource() calls during render will register resources and start loading
+                context.render {
+                    // Create the navigator for SSR
+                    val navigator = PageNavigator { routes }
 
-                // Set the current page in the navigator stack
-                navigator.reset(page)
+                    // Set the current page in the navigator stack
+                    navigator.reset(page)
 
-                // Set navigators on the ViewWriter context
-                // (qualified with `this.` because the outer `context: SsrContext` local shadows the receiver's `context` property)
-                this.context.pageNavigator = navigator
-                this.context.mainPageNavigator = navigator
+                    // Set navigators on the ViewWriter context
+                    // (qualified with `this.` because the outer `context: SsrContext` local shadows the receiver's `context` property)
+                    this.context.pageNavigator = navigator
+                    this.context.mainPageNavigator = navigator
 
-                if (appWrapper != null) {
-                    // Use the app wrapper for full navigation shell
-                    // Don't use theme.onNext here - SsrContext's willAddChild sets SetAsBase(theme)
-                    // which correctly uses withBackNoPadding (background but no padding on root)
-                    appWrapper(navigator)
-                } else {
-                    // Render page directly without navigation
-                    col {
-                        with(page) {
-                            render()
+                    if (appWrapper != null) {
+                        // Use the app wrapper for full navigation shell
+                        // Don't use theme.onNext here - SsrContext's willAddChild sets SetAsBase(theme)
+                        // which correctly uses withBackNoPadding (background but no padding on root)
+                        appWrapper(navigator)
+                    } else {
+                        // Render page directly without navigation
+                        col {
+                            with(page) {
+                                render()
+                            }
                         }
                     }
                 }
-            }
 
-            try {
                 // Await all discovered resources
                 // Reactive bindings auto-update the FutureElement tree when resources load
                 context.awaitAllResources()

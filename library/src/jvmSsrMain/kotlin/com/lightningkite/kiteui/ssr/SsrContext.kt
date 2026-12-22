@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 
 /**
  * Context for a single SSR request. Each request should create its own SsrContext
@@ -85,6 +86,7 @@ public class SsrContext(
         // Register this context as the SSR resource registry
         elementContext.ssrResourceRegistry = this
         elementContext.ssrDispatcher = ssrMainThread
+        elementContext.ssrRenderJob = renderScope.coroutineContext.job
     }
 
     /**
@@ -153,6 +155,7 @@ public class SsrContext(
             elementContext.dynamicCss.flush()
 
             val frame = Frame(elementContext)
+            renderedFrame = frame
             val viewWriter = object : ViewWriter, CoroutineScope by renderScope {
                 override val context: ElementContext = elementContext
 
@@ -175,9 +178,6 @@ public class SsrContext(
             with(viewWriter) {
                 content()
             }
-
-            // Store for later serialization
-            renderedFrame = frame
 
             // Flush CSS rules after rendering
             elementContext.dynamicCss.flush()

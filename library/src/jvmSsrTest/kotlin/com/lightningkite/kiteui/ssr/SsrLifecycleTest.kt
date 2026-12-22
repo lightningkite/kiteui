@@ -13,16 +13,27 @@ import com.lightningkite.kiteui.views.direct.swapping
 import com.lightningkite.kiteui.views.direct.text
 import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.l2.children
+import com.lightningkite.kiteui.views.l2.navigatorView
+import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.Constant
+import com.lightningkite.reactive.core.Signal
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 
 /** From a page's first element until everything it started has stopped. */
 class SsrLifecycleTest {
     private val router = SsrRouter(Routes(listOf(), mapOf()), Theme.flat2("ssr-lifecycle", hue = 0.6.turns))
+    private val outlivesPages = Signal("still here")
 
     private fun page(content: ElementWriter.CanAddTheme.() -> Unit) = object : Page {
         override fun ElementWriter.CanAddTheme.render() = content()
@@ -42,6 +53,46 @@ class SsrLifecycleTest {
             }
         })
         assertContains(html, ">3 orders for Ada<")
+    }
+
+    private val broken = page {
+        col {
+            text { ::content { outlivesPages() } }
+            error("This page is broken")
+        }
+    }
+
+    @Test
+    fun aPageThatFailsToRenderStopsListening() = runBlocking {
+        assertFailsWith<IllegalStateException> { router.renderPageWithPreload(broken) }
+        assertEquals(0, outlivesPages.listenerCount)
+    }
+
+    /** An app's navigator reports a broken page and renders the rest of the app. */
+    @Test
+    fun aPageThatFailsToRenderInsideAnAppStopsListening() = runBlocking {
+        val app = SsrRouter(router.routes, router.theme, appWrapper = { navigator -> col { navigatorView(navigator) } })
+        app.renderPageWithPreload(broken)
+        assertEquals(0, outlivesPages.listenerCount)
+    }
+
+    @Test
+    fun givingUpOnDataThatNeverArrivesStopsThePageAndItsLoader() = runBlocking {
+        val loaderStopped = CompletableDeferred<Unit>()
+        val html = withTimeoutOrNull(200) {
+            router.renderPageWithPreload(page {
+                col {
+                    text { ::content { outlivesPages() } }
+                    val never = ssrResource<String>("never") {
+                        try { awaitCancellation() } finally { loaderStopped.complete(Unit) }
+                    }
+                    text { ::content { never().getOrNull() ?: "Loading" } }
+                }
+            })
+        }
+        assertNull(html)
+        withTimeout(5_000) { loaderStopped.await() }
+        assertEquals(0, outlivesPages.listenerCount)
     }
 
     /** The server's scrollers have no viewport, so nothing may wait for one. */
