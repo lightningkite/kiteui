@@ -10,6 +10,7 @@ import com.lightningkite.kiteui.reactive.AppState
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.canvas.*
 import com.lightningkite.kiteui.views.direct.*
+import com.lightningkite.reactive.context.onRemove
 import com.lightningkite.reactive.core.*
 import kotlin.time.TimeSource
 import kotlinx.coroutines.*
@@ -38,7 +39,7 @@ object LottieRendererTestPage : Page {
             // Test animation 1
             h2 { content = "Test Animation 1 (Loading Spinner)" }
             sizeConstraints(width = 300.px, height = 300.px).canvas {
-                delegate = LottieCanvasDelegate(SIMPLE_ANIMATION)
+                delegate = LottieCanvasDelegate(this, SIMPLE_ANIMATION)
             }
 
             space()
@@ -46,7 +47,7 @@ object LottieRendererTestPage : Page {
             // Test animation 2
             h2 { content = "Test Animation 2 (Checkmark)" }
             sizeConstraints(width = 300.px, height = 300.px).canvas {
-                delegate = LottieCanvasDelegate(SHAPES_ANIMATION)
+                delegate = LottieCanvasDelegate(this, SHAPES_ANIMATION)
             }
 
             space()
@@ -54,14 +55,14 @@ object LottieRendererTestPage : Page {
             // Inline JSON animation test
             h2 { content = "Inline JSON Animation (Simple Circle)" }
             sizeConstraints(width = 300.px, height = 300.px).canvas {
-                delegate = LottieCanvasDelegate(jsonData = SIMPLE_CIRCLE_ANIMATION)
+                delegate = LottieCanvasDelegate(this, jsonData = SIMPLE_CIRCLE_ANIMATION)
             }
 
             space()
 
             h2 { content = "Inline JSON Animation (Rectangle)" }
             sizeConstraints(width = 300.px, height = 300.px).canvas {
-                delegate = LottieCanvasDelegate(jsonData = SIMPLE_RECT_ANIMATION)
+                delegate = LottieCanvasDelegate(this, jsonData = SIMPLE_RECT_ANIMATION)
             }
         }
     }
@@ -71,6 +72,7 @@ object LottieRendererTestPage : Page {
  * Canvas delegate that renders a Lottie animation using the pure Kotlin renderer.
  */
 class LottieCanvasDelegate(
+    private val scope: CoroutineScope,
     private val url: String? = null,
     private val jsonData: String? = null
 ) : CanvasDelegate() {
@@ -78,8 +80,6 @@ class LottieCanvasDelegate(
     private var animation: LottieAnimation? = null
     private var renderer: LottieRenderer? = null
     private var startTime: TimeSource.Monotonic.ValueTimeMark? = null
-    private var animationFrameRemover: (() -> Unit)? = null
-    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     init {
         loadAnimation()
@@ -99,9 +99,7 @@ class LottieCanvasDelegate(
                 startTime = TimeSource.Monotonic.markNow()
 
                 // Start animation loop
-                animationFrameRemover = AppState.animationFrame.addListener {
-                    invalidate()
-                }
+                scope.onRemove(AppState.animationFrame.addListener { invalidate() })
 
                 invalidate()
             } catch (e: Exception) {
