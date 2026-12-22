@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.aidriver
 
+import com.lightningkite.lightningserver.ForbiddenException
 import com.lightningkite.lightningserver.OverrideOnly
 import com.lightningkite.lightningserver.auth.noAuth
 import com.lightningkite.lightningserver.definition.*
@@ -12,6 +13,7 @@ import com.lightningkite.lightningserver.engine.local.engineCache
 import com.lightningkite.lightningserver.engine.local.enginePubSub
 import com.lightningkite.lightningserver.engine.local.forceWebSocketPubSub
 import com.lightningkite.lightningserver.http.*
+import com.lightningkite.lightningserver.pathing.PathSpec
 import com.lightningkite.lightningserver.pathing.PathSpec0
 import com.lightningkite.lightningserver.plainText
 import com.lightningkite.lightningserver.runtime.ServerRuntime
@@ -30,6 +32,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.*
 import java.io.File
+import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.encoding.Base64
@@ -314,8 +317,30 @@ private val toolsCallMethod = JsonRpcMethod<PathSpec0, Nothing?, McpToolsCallPar
 
 // ===================== Lightning Server wiring =====================
 
+/** Browser pages connect only if they were served from this machine. */
+private fun requireLocalOrigin(headers: HttpHeaders) {
+    val origin = headers[HttpHeader.Origin]?.root ?: return // not a browser
+    val host = URI(origin).host
+    if (host == null || (host != "localhost" && !host.endsWith(".localhost") && host !in setOf("127.0.0.1", "0.0.0.0", "[::1]"))) {
+        println("Refused a page from $origin: open the app from localhost instead")
+        throw ForbiddenException("Origin $origin is not on this machine")
+    }
+}
+
+private object LocalOriginInterceptor : HttpInterceptor {
+    context(runtime: ServerRuntime)
+    override suspend fun <PATH : PathSpec> intercept(
+        request: HttpRequest<PATH>,
+        cont: suspend context(ServerRuntime) (HttpRequest<PATH>) -> HttpResponse,
+    ): HttpResponse {
+        requireLocalOrigin(request.headers)
+        return cont(request)
+    }
+}
+
 object AiDriverServer : ServerBuilder() {
     init {
+        install(LocalOriginInterceptor)
         registerBasicMediaTypeCoders()
         path bind AppWebSocketHandler
         path.post bind HttpHandler { request ->
@@ -368,9 +393,9 @@ internal object AppWebSocketHandler : WebSocketHandler<PathSpec0, Unit>,
         send: suspend (WebSocketFrame) -> Unit,
         close: suspend (WebSocketClose) -> Unit
     ) {
-        // Identity is self-declared via query params. This is safe because the server
-        // binds to 127.0.0.1 only — no remote access. The random 3-letter postfix in
-        // AiDriver.connect() avoids accidental collisions between app instances.
+        requireLocalOrigin(request.headers)
+        // Identity is self-declared via query params. This is safe because only this machine can connect.
+        // The random 3-letter postfix in AiDriver.connect() avoids accidental collisions between app instances.
         val params = request.queryParameters
         val appName = params["app"] ?: "unknown"
         val platform = params["platform"] ?: "unknown"
@@ -449,7 +474,10 @@ fun main(args: Array<String>) {
     val port = args.firstOrNull()?.toIntOrNull() ?: 7474
     println("KiteUI AI Driver server starting on port $port")
     startAdbReverse(port)
+    serve(port)
+}
 
+internal fun serve(port: Int) {
     val definition = AiDriverServer.build()
     KtorEngine(definition).apply {
         settings.run {

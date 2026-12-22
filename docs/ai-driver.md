@@ -48,7 +48,7 @@ Install the relay and the `kiteui-drive` CLI into `~/.kiteui/`, then add `~/.kit
 
 `kiteui-drive` starts the relay on first use; `kiteui-drive start` / `stop` control it, and `KITEUI_DRIVER_PORT` changes the port.  The plugin also adds `aiDriverStart` and `aiDriverStop` tasks.  A JVM app starts the relay itself if it's installed.  For Android devices the relay runs `adb reverse`, so `localhost:7474` on the device reaches it.
 
-`Platform.isDevelopment` is true for debuggable Android builds, iOS debug binaries, web pages served from `localhost`/`127.0.0.1`/`0.0.0.0`, and JVM processes with `KITEUI_DEVELOPMENT=true`.  The relay binds to loopback only and trusts whatever connects, so never connect release builds.
+`Platform.isDevelopment` is true for debuggable Android builds, iOS debug binaries, web pages served from `localhost`/`127.0.0.1`/`0.0.0.0`, and JVM processes with `KITEUI_DEVELOPMENT=true`.  The relay binds to loopback only, accepts browser pages only from `localhost`, `127.0.0.1`, `0.0.0.0` or `[::1]` (not a LAN address or another hostname), and otherwise trusts whatever connects, so never connect release builds.
 
 Each connection is named `<appName>-<platform>-<3 random letters>`.  The letters are chosen per `connect` call, so they survive reconnects but change on every launch or page reload.
 
