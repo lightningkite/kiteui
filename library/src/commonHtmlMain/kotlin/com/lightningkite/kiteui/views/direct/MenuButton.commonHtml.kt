@@ -29,7 +29,7 @@ public actual class MenuButton actual constructor(context: ElementContext): Nati
             floating.block()
         }
         native.addEventListener("mouseenter") {
-            if(!requireClick) {
+            if (enabled && !requireClick) {
                 floating.open()
             }
         }

@@ -55,7 +55,7 @@ public actual class Button actual constructor(context: ElementContext): NativeCo
                     val dx = me.pageX - downPress.first
                     val dy = me.pageY - downPress.second
                     val dist = kotlin.math.sqrt(dx * dx + dy * dy)
-                    if (dist <= 5) {
+                    if (dist <= 5 && enabled) {
                         action?.startAction(this)
                     }
                 }
@@ -68,7 +68,7 @@ public actual class Button actual constructor(context: ElementContext): NativeCo
         }
         val keypress = { event: Event ->
             event as KeyboardEvent
-            if(event.code == KeyCodes.space || event.code == KeyCodes.enter) {
+            if (enabled && (event.code == KeyCodes.space || event.code == KeyCodes.enter)) {
                 val a = if(event.ctrlKey || event.metaKey || event.shiftKey) secondaryAction ?: action else action
                 a?.startAction(this)
             }
