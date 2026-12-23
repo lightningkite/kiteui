@@ -71,17 +71,24 @@ internal class JsonFileStorage(private val file: File) {
     }
 
     private fun changed() {
-        if (unsaved.compareAndSet(false, true)) writer.execute(::save)
+        unsaved.set(true)
+        writer.execute(::save)
     }
 
     // The writer thread and the shutdown hook can both get here.
     fun save(): Unit = synchronized(this) {
+        // Cleared before the values are read, so that one set meanwhile is saved again.
         if (!unsaved.getAndSet(false)) return
-        file.parentFile.mkdirs()
-        val temporary = File(file.parentFile, "${file.name}.tmp")
-        temporary.writeText(Json.encodeToString(values.toMap()))
-        // Atomic, so a crash mid-write leaves the previous file rather than half of this one.
-        Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        try {
+            file.parentFile.mkdirs()
+            val temporary = File(file.parentFile, "${file.name}.tmp")
+            temporary.writeText(Json.encodeToString(values.toMap()))
+            // Atomic, so a crash mid-write leaves the previous file rather than half of this one.
+            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } catch (failed: Throwable) {
+            unsaved.set(true)
+            throw failed
+        }
     }
 
     private companion object {

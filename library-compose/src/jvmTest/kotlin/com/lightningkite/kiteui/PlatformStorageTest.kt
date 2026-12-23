@@ -6,6 +6,7 @@ import com.lightningkite.kiteui.views.showKiteUi
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
@@ -52,6 +53,35 @@ class PlatformStorageTest {
         val deadline = System.currentTimeMillis() + 5_000
         while (!file.exists() && System.currentTimeMillis() < deadline) Thread.sleep(10)
         assertEquals("value", JsonFileStorage(file).get("key"))
+    }
+
+    // Whichever thread's save failed, the next one must not take the change for saved.
+    @Test
+    fun aFailedSaveIsTriedAgain() {
+        val folder = createTempDirectory().resolve("data").toFile()
+        folder.writeText("in the way")
+        val storage = JsonFileStorage(folder.resolve("storage.json"))
+        storage.set("key", "value")
+        repeat(3) { assertFails { storage.save() } }
+        folder.delete()
+        storage.save()
+        assertEquals("value", JsonFileStorage(folder.resolve("storage.json")).get("key"))
+    }
+
+    @Test
+    fun aChangeAfterAFailedSaveIsSavedInTheBackground() {
+        val folder = createTempDirectory().resolve("data").toFile()
+        folder.writeText("in the way")
+        val storage = JsonFileStorage(folder.resolve("storage.json"))
+        storage.set("one", "value")
+        assertFails { storage.save() }
+        folder.delete()
+        storage.set("two", "value")
+        val file = folder.resolve("storage.json")
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!file.exists() && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertEquals("value", JsonFileStorage(file).get("one"))
+        assertEquals("value", JsonFileStorage(file).get("two"))
     }
 
     @Test
