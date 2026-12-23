@@ -1071,14 +1071,16 @@ public class KiteUiCss(
                         includeMaybeTransition = subtheme.drawBackground
                     )
                 }
+                // `:where` adds no specificity, so these rules still rank equally with the other states.
+                val notDisabled = ":where(:not(:disabled))"
                 val hov = subtheme[HoverSemantic]
                 theme(
                     hov.theme,
                     diff,
                     asSelectors = asSelectors.flatMap {
                         listOf(
-                            ".clickable:hover$it $cs",
-                            ".clickable:hover$it$cs",
+                            ".clickable:hover$notDisabled$it $cs",
+                            ".clickable:hover$notDisabled$it$cs",
                         )
                     },
                     includeMaybeTransition = hov.drawBackground,
@@ -1106,8 +1108,8 @@ public class KiteUiCss(
                     diff,
                     asSelectors = asSelectors.flatMap {
                         listOf(
-                            ".clickable:active$it $cs",
-                            ".clickable:active$it$cs",
+                            ".clickable:active$notDisabled$it $cs",
+                            ".clickable:active$notDisabled$it$cs",
                         )
                     },
                     includeMaybeTransition = dwn.drawBackground
