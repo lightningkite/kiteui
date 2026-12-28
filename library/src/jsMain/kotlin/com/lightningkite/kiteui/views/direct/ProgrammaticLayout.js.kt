@@ -6,6 +6,7 @@ import com.lightningkite.kiteui.InternalKiteUi
 import com.lightningkite.kiteui.Log
 import com.lightningkite.kiteui.OverrideOnly
 import com.lightningkite.kiteui.models.*
+import com.lightningkite.kiteui.queueMicrotaskOrTimeout
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.reactive.context.*
 import kotlin.math.roundToInt
@@ -247,9 +248,9 @@ public actual class ProgrammaticLayout actual constructor(context: ElementContex
             currentSize = s
             delegate.layout(this, inProgress, s)
 
-            window.setTimeout({
-                timeoutSet = false
-            }, 1)
+            // Claude: held until the mutation callbacks this layout queued have run, so it doesn't trigger itself. Holding
+            // it into a later task would drop requests from elsewhere, such as data arriving for a list.
+            queueMicrotaskOrTimeout { timeoutSet = false }
         }, 1)
         timeoutSet = true
     }

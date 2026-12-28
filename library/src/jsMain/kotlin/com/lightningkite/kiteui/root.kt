@@ -297,7 +297,7 @@ private fun ElementWriter.setupDebugSafeInsets() {
  * queueMicrotask executes earlier in the event loop (after current task, before rendering).
  * by Claude
  */
-private fun queueMicrotaskOrTimeout(block: () -> Unit) {
+internal fun queueMicrotaskOrTimeout(block: () -> Unit) {
     // Check if queueMicrotask is available (modern browsers)
     val hasQueueMicrotask = js("typeof queueMicrotask === 'function'") as Boolean
     if (hasQueueMicrotask) {
