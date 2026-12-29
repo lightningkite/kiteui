@@ -13,6 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.resetMain
@@ -31,10 +32,14 @@ import kotlinx.coroutines.withTimeout
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalAtomicApi::class)
 class RetryWebSocketPingTest {
 
-    private val startedElsewhere = AppJob.children.toSet()
+    private lateinit var startedElsewhere: Set<Job>
     private fun aliveOnMain() = AppJob.children.filter { it.isActive && it !in startedElsewhere }.toList()
 
-    @BeforeTest fun replaceMain() { Dispatchers.setMain(Dispatchers.Default.limitedParallelism(1)) }
+    @BeforeTest fun replaceMain() {
+        Dispatchers.setMain(Dispatchers.Default.limitedParallelism(1))
+        // Loading AppJob also creates AppScope, which on Android fails for good if main is not replaced yet.
+        startedElsewhere = AppJob.children.toSet()
+    }
     @AfterTest fun restoreMain() { Dispatchers.resetMain() }
 
     /**
