@@ -127,5 +127,7 @@ class SsrLifecycleTest {
         })
         val body = html.substringAfter("<body>")
         assertFalse("ssr-lifecycle-${LoadingSemantic.key}" in body, body)
+        // Hydrating keeps this class, which would stop the user from dragging the list's scrollbar.
+        assertFalse("noInteraction" in body, body)
     }
 }
