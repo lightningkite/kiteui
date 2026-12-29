@@ -7,6 +7,8 @@ import com.lightningkite.kiteui.HttpMethod
 import com.lightningkite.kiteui.HttpHeaders
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 /**
  * Credentials embedded in a URL (`https://user:pass@host/path`) never reach a recorded attribute, and ordinary
@@ -92,5 +94,18 @@ class TelemetryUrlRedactionTest {
             assertEquals(recorded, t.recordedLogs().last().message)
         }
         assertFalse("abc" in log.error!!.stacktrace || "s3cr3t" in log.error!!.stacktrace, log.error!!.stacktrace)
+    }
+
+    @Test
+    fun aMessageWithALongUnbrokenTextIsRecordedQuickly() {
+        val t = testTelemetry()
+        val image = "data:image/png;base64," + "iVBORw0KGgoAAAANSUhEUgAA/".repeat(12_000)
+        val elapsed = measureTime {
+            t.reportError(Exception("Could not load $image from https://example.com/a?token=abc"), TelemetryAttributes.empty)
+        }
+
+        assertEquals("Could not load $image from https://example.com/a", t.recordedLogs().single().message)
+        // Milliseconds normally; far longer if the time grows with the square of the length.
+        assertTrue(elapsed < 10.seconds, "took $elapsed")
     }
 }

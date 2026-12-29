@@ -414,7 +414,8 @@ private fun String.looksLikeAnId(): Boolean =
 
 private val urlCredentials = Regex("""(\w://)[^\s/?#]*@""")
 // Leaves the `:line:column)` that ends a JavaScript stack frame.
-private val urlQuery = Regex("""(/[^\s?#]*)[?#]\S*?(?=(?::\d+:\d+)?\)?(?:\s|$))""")
+// The query is optional so that a path without one is skipped whole, not searched again from each of its slashes.
+private val urlQuery = Regex("""(/[^\s?#]*)(?:[?#]\S*?(?=(?::\d+:\d+)?\)?(?:\s|$)))?""")
 
 /** Shortens the URLs in an error to what [TelemetryKeys.Url.path] and [TelemetryKeys.Server.address] would record. */
 private fun String.withoutUrlDetails(): String = replace(urlCredentials, "$1").replace(urlQuery, "$1")
