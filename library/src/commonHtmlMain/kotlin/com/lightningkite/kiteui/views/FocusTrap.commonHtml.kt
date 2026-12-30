@@ -14,6 +14,7 @@ import com.lightningkite.reactive.context.onRemove
 public actual fun Element.trapFocus() {
     val siblings = parent?.children?.filter { it !== this }.orEmpty()
     val previouslyFocused = captureWebFocus()
+    val inertCounts = context.inertCounts
     siblings.forEach {
         inertCounts[it] = (inertCounts[it] ?: 0) + 1
         it.native.setAttribute("inert", "")
@@ -38,7 +39,7 @@ public actual fun Element.trapFocus() {
 }
 
 // Claude: stacked modals share siblings; only the last one to close may remove `inert`.
-private val inertCounts = HashMap<Element, Int>()
+private val ElementContext.inertCounts: HashMap<Element, Int> by lazyContextAddon(ContextAddon.Scope.Global) { HashMap() }
 
 /** Captures the currently focused element so [restoreWebFocus] can return to it later. */
 internal expect fun captureWebFocus(): Any?

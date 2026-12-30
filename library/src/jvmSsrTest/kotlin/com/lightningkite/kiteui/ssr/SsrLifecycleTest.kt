@@ -8,6 +8,7 @@ import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.navigation.Routes
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.direct.col
+import com.lightningkite.kiteui.views.direct.colOf
 import com.lightningkite.kiteui.views.direct.recyclerView
 import com.lightningkite.kiteui.views.direct.swapping
 import com.lightningkite.kiteui.views.direct.text
@@ -33,7 +34,7 @@ import kotlin.test.assertFalse
 /** From a page's first element until everything it started has stopped. */
 class SsrLifecycleTest {
     private val router = SsrRouter(Routes(listOf(), mapOf()), Theme.flat2("ssr-lifecycle", hue = 0.6.turns))
-    private val outlivesPages = Signal("still here")
+    private lateinit var ofThePage: Signal<String>
 
     private fun page(content: ElementWriter.CanAddTheme.() -> Unit) = object : Page {
         override fun ElementWriter.CanAddTheme.render() = content()
@@ -72,7 +73,8 @@ class SsrLifecycleTest {
 
     private val broken = page {
         col {
-            text { ::content { outlivesPages() } }
+            ofThePage = Signal("shown")
+            text { ::content { ofThePage() } }
             error("This page is broken")
         }
     }
@@ -80,7 +82,7 @@ class SsrLifecycleTest {
     @Test
     fun aPageThatFailsToRenderStopsListening() = runBlocking {
         assertFailsWith<IllegalStateException> { router.renderPageWithPreload(broken) }
-        assertEquals(0, outlivesPages.listenerCount)
+        assertEquals(0, ofThePage.listenerCount)
     }
 
     /** An app's navigator reports a broken page and renders the rest of the app. */
@@ -88,7 +90,7 @@ class SsrLifecycleTest {
     fun aPageThatFailsToRenderInsideAnAppStopsListening() = runBlocking {
         val app = SsrRouter(router.routes, router.theme, appWrapper = { navigator -> col { navigatorView(navigator) } })
         app.renderPageWithPreload(broken)
-        assertEquals(0, outlivesPages.listenerCount)
+        assertEquals(0, ofThePage.listenerCount)
     }
 
     @Test
@@ -98,7 +100,8 @@ class SsrLifecycleTest {
         val render = launch {
             router.renderPageWithPreload(page {
                 col {
-                    text { ::content { outlivesPages() } }
+                    ofThePage = Signal("shown")
+                    text { ::content { ofThePage() } }
                     val never = ssrResource<String>("never") {
                         try {
                             loading.complete(Unit)
@@ -112,7 +115,29 @@ class SsrLifecycleTest {
         loading.await()
         render.cancelAndJoin()
         withTimeout(5_000) { loaderStopped.await() }
-        assertEquals(0, outlivesPages.listenerCount)
+        assertEquals(0, ofThePage.listenerCount)
+    }
+
+    @Test
+    fun coroutinesStartWhereThePageLaunchesThem() = runBlocking {
+        val html = router.renderPageWithPreload(page {
+            col {
+                var step = "before"
+                launch { step = "launched" }
+                text(step)
+            }
+        })
+        assertContains(html, ">launched<")
+    }
+
+    @Test
+    fun rowsThatWouldAnimateInAreShown() = runBlocking {
+        val html = router.renderPageWithPreload(page {
+            colOf(items = Constant(listOf("a", "b")), id = { it }) { text { ::content { "row ${it()}" } } }
+        })
+        val body = html.substringAfter("<body>")
+        assertContains(body, "row b")
+        assertFalse("hidden" in body, body)
     }
 
     /** The server's scrollers have no viewport, so nothing may wait for one. */

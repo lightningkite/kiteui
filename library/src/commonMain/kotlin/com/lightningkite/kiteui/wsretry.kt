@@ -189,7 +189,7 @@ public fun retryWebSocket(
             }
         }
 
-        override val coroutineContext: CoroutineContext = SupervisorJob()
+        override val coroutineContext: CoroutineContext = SupervisorJob() + pageThread
 
         /**
          * One attempt at getting a live socket, reporting every way it can fail as a

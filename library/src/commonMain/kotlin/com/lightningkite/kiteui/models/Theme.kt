@@ -3,6 +3,7 @@ package com.lightningkite.kiteui.models
 import com.lightningkite.kiteui.Platform
 import com.lightningkite.kiteui.probablyAppleUser
 import com.lightningkite.kiteui.views.l2.LabelSemantic
+import kotlin.concurrent.Volatile
 import kotlin.jvm.JvmInline
 import kotlin.random.Random
 import kotlin.reflect.KClass
@@ -1353,7 +1354,10 @@ public class Theme(
      */
     public val withoutBackButPadding: ThemeAndBack = ThemeAndBack(this, drawBackground = false, padding = true)
 
-    private val themeCache = HashMap<Semantic, ThemeAndBack>()
+    // Replaced rather than changed, because servers render pages with the same theme on several threads.  A derivation lost
+    // to another thread's is only repeated.
+    @Volatile
+    private var themeCache: Map<Semantic, ThemeAndBack> = emptyMap()
 
     /**
      * Applies a semantic to this theme, using cached results for performance.
@@ -1361,9 +1365,8 @@ public class Theme(
      * @param semantic The semantic to apply.
      * @return The resulting theme with background/padding flags.
      */
-    public operator fun get(semantic: Semantic): ThemeAndBack = themeCache.getOrPut(semantic) {
-        semanticOverrides.derive(semantic, this)
-    }
+    public operator fun get(semantic: Semantic): ThemeAndBack = themeCache[semantic]
+        ?: semanticOverrides.derive(semantic, this).also { themeCache += semantic to it }
 
     override fun hashCode(): Int = id.hashCode()
     override fun equals(other: Any?): Boolean {

@@ -98,7 +98,26 @@ val router = SsrRouter(routes = AutoRoutes, theme = appTheme, appWrapper = { nav
 val html: String = router.renderOrFallbackWithPreload("/docs/getting-started")
 ```
 
-Pages render on `Dispatchers.Main`, one at a time, so page code must not block, and `runBlocking` around a render deadlocks on that thread; `ssrResource` loaders and `SsrPreloadable.preload` run elsewhere and at the same time.  Add `kotlinx-coroutines-swing` to the server so there is a main dispatcher; without one, a `remember` that suspends resumes on other threads, which is not safe.
+Pass the request's `Accept-Language` header as `acceptLanguage` to render in the visitor's language.
+
+Each page renders on a thread of its own, for a visitor of its own, so it may only use reactive state that it made.  Using a `Signal`, `remember` or the like that is shared, such as one at top level or in an `object`, fails the render.  Keep state in the page (a `class`, not an `object`), or, for the whole app, in the `ElementContext`.  That works the same on every platform:
+
+```kotlin
+class Session {
+    val token = PersistentProperty<String?>("token", null)
+    val user = rememberSuspending { token()?.let { fetchUser(it) } }
+}
+
+val ElementContext.session by lazyContextAddon(ContextAddon.Scope.Global) { Session() }
+
+// In a page
+text { ::content { context.session.user()?.name ?: "Sign in" } }
+```
+
+- A `Constant` may be shared, as may anything else that never changes.
+- The first page that uses a top-level `remember` creates it, so only the next page to use it fails.  Render every page twice in a test to find them all.
+- Only reactive state is checked.  Don't keep a visitor's data in a top-level `var` or map either.
+- Loaders run on the page's thread too.  Wrap one that blocks in `withContext(Dispatchers.IO)`, and use the page's state outside of that.
 
 Use `ssrResource("key") { load() }` for data that should load on the server and be embedded in the page.  See `SsrServer.kt` and `SsrPrerender.kt` in [`example-app/src/jvmSsrMain`](../example-app/src/jvmSsrMain/kotlin/com/lightningkite/mppexampleapp/).
 

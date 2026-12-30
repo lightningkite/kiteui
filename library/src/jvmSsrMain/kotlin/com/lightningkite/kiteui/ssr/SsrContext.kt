@@ -7,6 +7,8 @@ import com.lightningkite.kiteui.models.ThemeDerivation
 import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.Frame
+import com.lightningkite.reactive.core.InternalReactiveApi
+import com.lightningkite.reactive.core.RenderThread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,8 +56,11 @@ public class SsrContext(
         "Viewport height is unavailable during SSR; structural (DOM-shape) responsiveness must be " +
             "CSS-only - use CSS media queries or the coarse Platform hint instead."
     )
-    /** The coroutine scope for view rendering and for applying loaded data to it, both on the [ssrMainThread] */
-    private val renderScope = CoroutineScope(SupervisorJob() + ssrMainThread)
+    // Tests render without a page thread, right where they are.
+    @OptIn(InternalReactiveApi::class)
+    private val dispatcher = RenderThread.current ?: Dispatchers.Unconfined
+
+    private val renderScope = CoroutineScope(SupervisorJob() + dispatcher)
 
     /** Cancel all coroutines started during rendering. Call this after serialize() is done. */
     internal fun cancel() {
@@ -85,7 +90,7 @@ public class SsrContext(
     init {
         // Register this context as the SSR resource registry
         elementContext.ssrResourceRegistry = this
-        elementContext.ssrDispatcher = ssrMainThread
+        elementContext.ssrDispatcher = dispatcher
         elementContext.ssrRenderJob = renderScope.coroutineContext.job
     }
 
@@ -98,7 +103,7 @@ public class SsrContext(
         // component's reactive bindings, producing incomplete SSR HTML with no error.
         check(resource.key !in resources) { "Duplicate SsrResource key: '${resource.key}' - keys must be unique per page" }
         resources[resource.key] = resource
-        resource.startLoading(renderScope, loadIn = Dispatchers.Default)
+        resource.startLoading(renderScope)
     }
 
     /**
@@ -109,8 +114,7 @@ public class SsrContext(
         do {
             val known = resources.values.toList()
             known.forEach { it.awaitLoaded() }
-            // Let the bindings already queued on the main thread run
-            delay(1)
+            delay(1) // Lists reveal new rows after this long
         } while (resources.size > known.size)
     }
 
@@ -142,8 +146,6 @@ public class SsrContext(
      * Render content using the ViewWriter DSL.
      * Builds the component tree but defers HTML serialization.
      * Call [serialize] after awaiting resources to get the final HTML.
-     *
-     * Call this on the [ssrMainThread].
      *
      * The userAgent from this SsrContext is set during rendering so that
      * Platform.probablyAppleUser returns correct values for the client.

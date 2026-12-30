@@ -1,4 +1,4 @@
-@file:OptIn(InternalKiteUi::class)
+@file:OptIn(InternalKiteUi::class, ExperimentalAtomicApi::class)
 
 package com.lightningkite.kiteui.views
 
@@ -11,8 +11,11 @@ import com.lightningkite.kiteui.models.*
 import com.lightningkite.kiteui.models.DropTargetDelegate
 import com.lightningkite.kiteui.views.direct.PassthroughContainer
 import com.lightningkite.kiteui.views.direct.RowOrCol
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.fetchAndIncrement
 
-private var labelForIdCounter = 0
+private val labelForIdCounter = AtomicInt(0)
 
 public actual abstract class NativeElement actual constructor(context: ElementContext) : NativeElementCommonCode(context) {
     public var native: FutureElement = FutureElement().also { it.classes.add("kui") }
@@ -89,7 +92,7 @@ public actual abstract class NativeElement actual constructor(context: ElementCo
             if (value != null) {
                 val targetNative = value.underlyingNativeElement.formControlNative
                 if (targetNative.id == null) {
-                    targetNative.id = "kiteui-a11y-${labelForIdCounter++}"
+                    targetNative.id = "kiteui-a11y-${labelForIdCounter.fetchAndIncrement()}"
                 }
                 if (native.tag == "span" || native.tag == "p") {
                     native.tag = "label"
@@ -110,7 +113,7 @@ public actual abstract class NativeElement actual constructor(context: ElementCo
             if (value != null) {
                 val descNative = value.underlyingNativeElement.native
                 if (descNative.id == null) {
-                    descNative.id = "kiteui-a11y-${labelForIdCounter++}"
+                    descNative.id = "kiteui-a11y-${labelForIdCounter.fetchAndIncrement()}"
                 }
                 formControlNative.setAttribute("aria-describedby", descNative.id)
             } else {

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalAtomicApi::class)
+
 package com.lightningkite.kiteui.views.direct
 
 import com.lightningkite.kiteui.OverrideOnly
@@ -6,8 +8,11 @@ import com.lightningkite.kiteui.models.*
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.reactive.core.*
 import com.lightningkite.kiteui.views.AiDriver
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.fetchAndIncrement
 
-private var autoCompleteDatalistIdCounter = 0
+private val autoCompleteDatalistIdCounter = AtomicInt(0)
 
 public actual class AutoCompleteTextField actual constructor(context: ElementContext) : NativeElementWithAction(context) {
     override val driverValue: String? get() = autoCompleteDriverValue()
@@ -80,7 +85,7 @@ public actual class AutoCompleteTextField actual constructor(context: ElementCon
                         "sole root element with nothing wrapping it. Wrap it in a container, e.g. " +
                         "`col { autoCompleteTextField { ... } }`."
             )
-        val id = "kiteui-autocomplete-${autoCompleteDatalistIdCounter++}"
+        val id = "kiteui-autocomplete-${autoCompleteDatalistIdCounter.fetchAndIncrement()}"
         val d = FutureElement().apply {
             tag = "datalist"
             this.id = id

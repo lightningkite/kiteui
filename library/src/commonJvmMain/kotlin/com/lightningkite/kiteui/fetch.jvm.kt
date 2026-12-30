@@ -19,6 +19,7 @@ import java.nio.file.Files
 import javax.net.ssl.SSLException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -33,6 +34,10 @@ public val client: HttpClient by lazy { webSocketClient }
 
 private val fetchLog = LogRoot.tag("fetch")
 
+/** Each page that a server renders has a main thread of its own. */
+@OptIn(InternalReactiveApi::class)
+private fun callersMainThread(): CoroutineDispatcher = RenderThread.current ?: Dispatchers.Main
+
 internal actual object PlatformHttpFetcher : HttpFetcher {
     actual override suspend fun fetch(
         url: String,
@@ -45,6 +50,7 @@ internal actual object PlatformHttpFetcher : HttpFetcher {
     ): RequestResponse {
         try {
             fetchLog.log("-> $method $url")
+            val mainThread = callersMainThread()
             val response = client.request(url) {
                 this.method = when (method) {
                     HttpMethod.GET -> io.ktor.http.HttpMethod.Get
@@ -77,12 +83,12 @@ internal actual object PlatformHttpFetcher : HttpFetcher {
                 // callers set the signals their views read.
                 onUploadProgress?.let {
                     onUpload { a, b ->
-                        withContext(Dispatchers.Main) { it(a, b ?: -1) }
+                        withContext(mainThread) { it(a, b ?: -1) }
                     }
                 }
                 onDownloadProgress?.let {
                     onDownload { a, b ->
-                        withContext(Dispatchers.Main) { it(a, b ?: -1) }
+                        withContext(mainThread) { it(a, b ?: -1) }
                     }
                 }
             }
@@ -226,6 +232,7 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
         onClose.forEach { it(code) }
     }
 
+    private val mainThread = callersMainThread()
     private val connection: Job
 
     init {
@@ -233,7 +240,7 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
         connection = AppScope.launch(Dispatchers.IO) {
             try {
                 client.webSocket(url) {
-                    withContext(Dispatchers.Main) {
+                    withContext(mainThread) {
                         opened = true
                         onOpen.forEach { it() }
                     }
@@ -258,14 +265,14 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
                             when (val x = incoming.receive()) {
                                 is Frame.Binary -> {
                                     val data = Blob(x.data, "application/octet-stream")
-                                    withContext(Dispatchers.Main) {
+                                    withContext(mainThread) {
                                         onBinaryMessage.forEach { it(data) }
                                     }
                                 }
 
                                 is Frame.Text -> {
                                     val text = x.readText()
-                                    withContext(Dispatchers.Main) {
+                                    withContext(mainThread) {
                                         onMessage.forEach { it(text) }
                                     }
                                 }
@@ -284,7 +291,7 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
                     // the code both peers settled on: a close this client asked for comes back echoed.
                     // Null only when the connection ended without a handshake at all.
                     val code = closeReason.await()?.code ?: 0
-                    withContext(Dispatchers.Main) {
+                    withContext(mainThread) {
                         reportClose(code)
                     }
                 }
@@ -292,7 +299,7 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
                 throw e
             } catch (e: Exception) {
                 fetchLog.log("WebSocket connection failed: ${e::class.simpleName}: ${e.message}")
-                withContext(Dispatchers.Main) {
+                withContext(mainThread) {
                     reportClose(0)
                 }
             }
@@ -307,7 +314,7 @@ public class WebSocketWrapper(public val url: String) : WebSocket {
             // As a browser does for close() while CONNECTING: abandon the handshake and report an
             // abnormal close now, rather than let the attempt run on and report its own end later.
             connection.cancel()
-            AppScope.launch(Dispatchers.Main) { reportClose(1006) }
+            AppScope.launch(mainThread) { reportClose(1006) }
         }
     }
 

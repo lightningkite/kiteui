@@ -245,10 +245,16 @@ against.
 
 ### Server-side rendering
 
-- **Pages render on `Dispatchers.Main`, one at a time.** They rendered on the caller's thread while `remember` calculated
-  on the main one, so a render could throw `ConcurrentModificationException` or leave out content, more often with several
-  at once. `ssrResource` loaders and `SsrPreloadable.preload` still run elsewhere and in parallel. Page code that
-  blocks now holds up every render, and blocking the main thread on a render deadlocks.
+- **Each page renders on a thread of its own, and may only use reactive state made there.** They rendered on the caller's
+  thread while `remember` calculated on the main one, so a render could throw `ConcurrentModificationException` or leave
+  out content, more often with several at once. A page that reads, sets or listens to a `Signal`, `remember` or the like
+  that another page made, or that was there before, now fails and says so: visitors would see each other's. That means
+  top-level state and state in an `object`, page objects included. See
+  [Render on the server](docs/platform-notes.md#render-on-the-server) for where to keep it.
+- `ssrResource` loaders and `SsrPreloadable.preload` run on the page's thread. Those that suspend still overlap; wrap
+  blocking ones in `withContext(Dispatchers.IO)`.
+- `renderOrFallbackWithPreload` and `renderPageWithPreload` take the request's `acceptLanguage`, which gives
+  `AppState.systemLanguages`. It replaces `AppState.systemLanguagesOverride`, which was the same for every visitor.
 - Lists no longer render in the loading state, which they did since they got a draggable scrollbar on
   desktop. A `recyclerView` still renders without its items, as the server has no layout to place them with.
 - An `ssrResource` that only appears once another has loaded is waited for too; the render used to fail.

@@ -183,8 +183,8 @@ public object Connectivity {
     public val noConnectivityCodes: Set<Short> = setOf<Short>(502, 503)
     public val tooMuchCodes: Set<Short> = setOf<Short>(420, 429)
     public val stopConnectivityCodes: Set<Short> = noConnectivityCodes + tooMuchCodes
-    public val fetchGate: ConnectivityGate = ConnectivityGate()
-    public val lastConnectivityIssueCode: Signal<Short> = Signal(0)
+    public val fetchGate: ConnectivityGate by perPage { ConnectivityGate() }
+    public val lastConnectivityIssueCode: Signal<Short> by perPage { Signal(0) }
 }
 
 /**

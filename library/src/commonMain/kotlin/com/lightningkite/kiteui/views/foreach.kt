@@ -19,8 +19,7 @@ import com.lightningkite.reactive.extensions.value
 import kotlin.math.min
 
 // Claude: > 0 while a positional list is building its placeholder rows; lists created inside them render none.
-// UI code runs on one thread, so a plain counter is enough.
-private var renderingPlaceholders = 0
+private var ElementContext.renderingPlaceholders by contextAddon(0, ContextAddon.Scope.Global)
 
 /**
  * **INTERNAL API:** Renders [items] using positional slot reuse with optional placeholder loading states.
@@ -288,13 +287,13 @@ private fun <T> ContainerElement.renderListPositional(
     // Claude: a placeholder row renders the real row template against an unset signal, so every list inside it is
     // "loading" and would show placeholders of its own, and so on down: 5 placeholders per level means 5, 25, 125
     // rows. One app page built 1,895 placeholder cells for 4 real ones. Placeholders stop at the first level.
-    val wantedPlaceholders = if (renderingPlaceholders > 0) 0 else placeholders
+    val wantedPlaceholders = if (context.renderingPlaceholders > 0) 0 else placeholders
     var placeholdersShowing = false
     reactive(onLoad = {
         currentView.withoutAnimation {
             if (wantedPlaceholders <= 0) return@reactive
             if (currentViews.size < wantedPlaceholders) {
-                renderingPlaceholders++
+                context.renderingPlaceholders++
                 try {
                     repeat(wantedPlaceholders - currentViews.size) {
                         val newProp = LateInitSignal<T>()
@@ -302,7 +301,7 @@ private fun <T> ContainerElement.renderListPositional(
                         currentViews.add(newProp)
                     }
                 } finally {
-                    renderingPlaceholders--
+                    context.renderingPlaceholders--
                 }
             }
             val ch = currentView.children

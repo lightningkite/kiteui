@@ -28,16 +28,15 @@ import kotlin.test.assertEquals
 /** A server renders for many requests at once, on whichever threads they arrive. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SsrConcurrencyTest {
-    private val sharedByEveryRender = Signal("shared")
-
     private inner class ManyBindings(val name: String) : Page {
         override fun ElementWriter.CanAddTheme.render() {
-            val greeting = remember { "${sharedByEveryRender()} with $name" }
+            val shared = Signal("shared")
+            val greeting = remember { "${shared()} with $name" }
             col {
                 repeat(30) { index ->
                     card.col {
                         text { ::content { "$index: ${greeting()}" } }
-                        text { ::content { sharedByEveryRender() } }
+                        text { ::content { shared() } }
                     }
                 }
             }
@@ -55,7 +54,6 @@ class SsrConcurrencyTest {
                 assertEquals(router.renderPageWithPreload(ManyBindings(name)), html)
             }
         }
-        assertEquals(0, sharedByEveryRender.listenerCount)
     }
 
     @Test
