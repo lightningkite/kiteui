@@ -37,16 +37,16 @@ class DocPagesRegistryTest {
         println("✓ All ${routableDocPages.size} @Routable doc pages are registered in DocSearchPage.")
     }
 
-    /** Finds `object X : ... DocPage` declarations preceded by an `@Routable` annotation. */
+    /** Finds `object X : ... DocPage` and `class X : ... DocPage` declarations preceded by an `@Routable` annotation. */
     private fun routableDocPageNames(src: String): List<String> {
-        val regex = Regex("""@Routable\b[^\n]*\)?\s*(?:@\w+[^\n]*\s*)*object\s+(\w+)\s*:[^\n{]*\bDocPage\b""")
+        val regex = Regex("""@Routable\b[^\n]*\)?\s*(?:@\w+[^\n]*\s*)*(?:object|class)\s+(\w+)\s*:[^\n{]*\bDocPage\b""")
         return regex.findAll(src).map { it.groupValues[1] }.toList()
     }
 
     /** Extracts the `{ PageName }` factory entries from DocSearchPage's docsPages list. */
     private fun registeredPageNames(src: String): Set<String> {
         val list = src.substringAfter("docsPages = Signal(listOf(").substringBefore("))")
-        return Regex("""\{\s*(\w+)\s*}""").findAll(list).map { it.groupValues[1] }.toSet()
+        return Regex("""\{\s*(\w+)(?:\(\))?\s*}""").findAll(list).map { it.groupValues[1] }.toSet()
     }
 
     private fun locateDocsDir(): File {

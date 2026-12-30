@@ -21,7 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Routable("recycler-view")
-object RecyclerViewTestPage : Page {
+class RecyclerViewTestPage : Page {
     override val title: Reactive<String>
         get() = super.title
 

@@ -13,7 +13,7 @@ import com.lightningkite.reactive.core.Signal
 
 
 @Routable("navigation")
-object NavigationTestPage : Page, CanBlockBack {
+class NavigationTestPage : Page, CanBlockBack {
     override fun onNavigateAwayAttempt(): Boolean {
         return !blockNavigateAway.value
     }

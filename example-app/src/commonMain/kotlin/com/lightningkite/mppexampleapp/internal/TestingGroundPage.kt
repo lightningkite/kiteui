@@ -16,7 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Routable("testing")
-object TestingGroundPage: Page {
+class TestingGroundPage: Page {
     val progressRatio: Signal<Float> = Signal(0f)
     override fun ElementWriter.CanAddTheme.render(): Unit = run {
 //        val ratioShared = sharedSuspending {

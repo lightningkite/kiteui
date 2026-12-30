@@ -18,7 +18,7 @@ import com.lightningkite.reactive.lensing.*
 import com.lightningkite.readable.*
 
 @Routable("internal/scroll-into-view-test")
-object ScrollIntoViewTest : Page {
+class ScrollIntoViewTest : Page {
 
     enum class Location { Top, Bottom }
     val jumpTo = Signal<Location?>(null)

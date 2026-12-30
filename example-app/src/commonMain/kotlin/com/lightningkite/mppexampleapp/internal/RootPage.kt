@@ -67,7 +67,7 @@ object RootPage : Page {
 
                 sectionLabel("Core UI & Controls")
                 linkPage { ControlsPage }
-                linkPage { TestRepeatableModifiers }
+                linkPage { TestRepeatableModifiers() }
                 linkPage { ColorTestPage }
                 linkPage { SliderExamplePage }
                 linkPage { DialogSamplesPage }
@@ -84,8 +84,8 @@ object RootPage : Page {
                 linkPage { ViewPagerElementPage }
 
                 sectionLabel("Navigation")
-                linkPage { NavigationTestPage }
-                linkPage { TestingGroundPage }
+                linkPage { NavigationTestPage() }
+                linkPage { TestingGroundPage() }
 
                 sectionLabel("Forms & Input")
                 linkPage { FormattedInputTests() }
@@ -95,22 +95,22 @@ object RootPage : Page {
 
                 sectionLabel("Scrolling & Visibility")
                 linkPage { SpecialScrollTest }
-                linkPage { ScrollIntoViewTest }
+                linkPage { ScrollIntoViewTest() }
                 linkPage { CoveringTestPage }
                 linkPage { PopoverTestingPage }
                 linkPage { NestedPopoverTestPage }
 
                 sectionLabel("Recycler / Lists")
                 linkPage { ListTestPage }
-                linkPage { RecyclerViewTestPage }
-                linkPage { Recycler2TestPage }
-                linkPage { RecyclerFilterTestPage }
+                linkPage { RecyclerViewTestPage() }
+                linkPage { Recycler2TestPage() }
+                linkPage { RecyclerFilterTestPage() }
                 linkPage { HorizontalRecyclerViewPage }
                 linkPage { WindowedListPage }
                 linkPage { WindowedListTypesPage }
                 linkPage { InfiniteImagesPage }
                 linkPage { R2VPPage }
-                linkPage { Recycler2PullToRefreshTest }
+                linkPage { Recycler2PullToRefreshTest() }
                 linkPage { LazyLoadingTestPage }
                 linkPage { TablePage }
 
@@ -120,7 +120,7 @@ object RootPage : Page {
                 linkPage { ImageReloadTestPage }
                 linkPage { MediaViewTransitionTestPage }
                 linkPage { VideoElementPage }
-                linkPage { AudioPage }
+                linkPage { AudioPage() }
                 linkPage { AudioTestPage }
                 linkPage { SpeechTestPage }
                 linkPage { CameraScannerTestPage }
@@ -157,12 +157,12 @@ object RootPage : Page {
 
                 sectionLabel("Performance & Diagnostics")
                 linkPage { PerformanceTestPage }
-                linkPage { LeakCheckerPage }
+                linkPage { LeakCheckerPage() }
                 linkPage { TelemetryTestPage }
 
                 sectionLabel("Interaction & Gestures")
-                linkPage { ClickTestPage }
-                linkPage { DragPage }
+                linkPage { ClickTestPage() }
+                linkPage { DragPage() }
 
                 sectionLabel("Misc / Experimental")
                 linkPage { ExperimentPage }

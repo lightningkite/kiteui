@@ -42,7 +42,7 @@ object NavigationPage: DocPage {
             example(
                 """
             link {
-                to = { DocSearchPage }
+                to = { DocSearchPage() }
                 centered.row {
                     centered.icon(Icon.arrowBack, "Back")
                     centered.expanding.text("Back to the search screen")
@@ -51,7 +51,7 @@ object NavigationPage: DocPage {
             """.trimIndent()
             ) {
                 link {
-                    to = { DocSearchPage }
+                    to = { DocSearchPage() }
                     centered.row {
                         centered.icon(Icon.arrowBack, "Back")
                         centered.expanding.text("Back to the search screen")
@@ -66,7 +66,7 @@ object NavigationPage: DocPage {
                 """
                 button {
                     onClick { 
-                        context.pageNavigator.navigate(DocSearchPage)
+                        context.pageNavigator.navigate(DocSearchPage())
                     }
                     centered.row {
                         centered.icon(Icon.arrowBack, "Back")
@@ -77,7 +77,7 @@ object NavigationPage: DocPage {
             ) {
                 button {
                     onClick {
-                        context.pageNavigator.navigate(DocSearchPage)
+                        context.pageNavigator.navigate(DocSearchPage())
                     }
                     centered.row {
                         centered.icon(Icon.arrowBack, "Back")
@@ -100,7 +100,7 @@ object NavigationPage: DocPage {
                     }
                     button {
                         onClick {
-                            context.pageNavigator.replace(DocSearchPage)
+                            context.pageNavigator.replace(DocSearchPage())
                         }
                         row {
                             centered.icon(Icon.arrowBack, "Back")
@@ -109,7 +109,7 @@ object NavigationPage: DocPage {
                     }
                     button {
                         onClick {
-                            context.pageNavigator.reset(DocSearchPage)
+                            context.pageNavigator.reset(DocSearchPage())
                         }
                         row {
                             centered.icon(Icon.arrowBack, "Back")
@@ -131,7 +131,7 @@ object NavigationPage: DocPage {
                     }
                     button {
                         onClick {
-                            context.pageNavigator.replace(DocSearchPage)
+                            context.pageNavigator.replace(DocSearchPage())
                         }
                         row {
                             centered.icon(Icon.arrowBack, "Back")
@@ -140,7 +140,7 @@ object NavigationPage: DocPage {
                     }
                     button {
                         onClick {
-                            context.pageNavigator.reset(DocSearchPage)
+                            context.pageNavigator.reset(DocSearchPage())
                         }
                         row {
                             centered.icon(Icon.arrowBack, "Back")

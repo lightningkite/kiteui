@@ -36,7 +36,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 
 @Routable("docs/available-views")
-object CheatSheet : DocPage {
+class CheatSheet : DocPage {
     override val covers: List<String>
         get() = listOf("Available KiteUI Views")
 

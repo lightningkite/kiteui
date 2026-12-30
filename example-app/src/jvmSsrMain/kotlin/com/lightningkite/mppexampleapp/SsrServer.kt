@@ -260,7 +260,7 @@ object SsrServer {
             // Get User-Agent for platform detection during SSR - by Claude
             val userAgent = call.request.headers["User-Agent"]
             // Use preload-enabled rendering to support SsrPreloadable pages
-            val html = router.renderOrFallbackWithPreload(url, userAgent)
+            val html = router.renderOrFallbackWithPreload(url, userAgent, call.request.headers["Accept-Language"])
             call.respondText(html, ContentType.Text.Html)
         } catch (e: Exception) {
             e.printStackTrace()
@@ -285,7 +285,7 @@ object SsrServer {
             val page = SsrDataExamplePage(userId ?: "123")
             // Get User-Agent for platform detection during SSR - by Claude
             val userAgent = call.request.headers["User-Agent"]
-            val html = router.renderPageWithPreload(page, userAgent)
+            val html = router.renderPageWithPreload(page, userAgent, call.request.headers["Accept-Language"])
             call.respondText(html, ContentType.Text.Html)
         } catch (e: Exception) {
             e.printStackTrace()

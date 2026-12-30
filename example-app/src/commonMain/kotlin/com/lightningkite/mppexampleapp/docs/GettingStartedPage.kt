@@ -271,7 +271,7 @@ object GettingStartedPage : DocPage {
                             button {
                                 text("Go to Cheat Sheet")
                                 onClick {
-                                    context.pageNavigator.navigate(CheatSheet)
+                                    context.pageNavigator.navigate(CheatSheet())
                                 }
                             }
                         """.trimIndent()
@@ -283,7 +283,7 @@ object GettingStartedPage : DocPage {
                         content = """
                             link {
                                 text("Go to Cheat Sheet")
-                                to = { CheatSheet }
+                                to = { CheatSheet() }
                             }
                         """.trimIndent()
                     }

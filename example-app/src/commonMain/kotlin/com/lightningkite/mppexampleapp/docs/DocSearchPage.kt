@@ -13,7 +13,7 @@ import com.lightningkite.kiteui.views.l2.children
 import com.lightningkite.reactive.core.*
 
 @Routable("docs")
-object DocSearchPage : Page {
+class DocSearchPage : Page {
 
     @QueryParameter
     val query = Signal<String>("")
@@ -49,7 +49,7 @@ object DocSearchPage : Page {
         { ViewPagerElementPage },
         { RecyclerViewPage },
         { TroubleshootingPage },
-        { CheatSheet }
+        { CheatSheet() }
     ))
 
     override fun ElementWriter.CanAddTheme.render(): Unit = run {

@@ -33,7 +33,7 @@ enum class NavVariant(val display: String) {
     Drawer("Drawer"),
 }
 
-val navVariant = Signal(NavVariant.TopBar)
+val ElementContext.navVariant by lazyContextAddon(ContextAddon.Scope.Global) { Signal(NavVariant.TopBar) }
 
 class ToastException(override val message: String) : Exception()
 
@@ -60,16 +60,17 @@ fun ViewWriter.app(navigator: PageNavigator) {
 
     Element.Debugger.leakDetect = true
 
+    val navVariant = context.navVariant
     val appLogo = ImageVector.kiteUiLogo()
     val appName = "KiteUI Example"
     val showNav: ReactiveContext.() -> Boolean = { navigator.currentPage() !is UseFullPage }
     val menuItems: ReactiveContext.() -> List<Nav.Item> = {
         listOf(
             Nav.Link(title = "Home", icon = Icon.home) { HomePage() },
-            Nav.Link(title = "Docs", fullTitle = "Documentation", icon = Icon.list) { DocSearchPage },
+            Nav.Link(title = "Docs", fullTitle = "Documentation", icon = Icon.list) { DocSearchPage() },
             Nav.Group(
                 title = "Tools", fullTitle = "Tools", icon = Icon.list, count = 2, children = listOf(
-                    Nav.Link(title = "Icons", fullTitle = "Material Icons Browser", icon = Icon.search) { MaterialIconLibraryPage },
+                    Nav.Link(title = "Icons", fullTitle = "Material Icons Browser", icon = Icon.search) { MaterialIconLibraryPage() },
                     Nav.Link(title = "Builder", fullTitle = "Shorthand Builder", icon = Icon.list) { ShorthandBuilderPage },
                 )
             ),
@@ -93,7 +94,7 @@ fun ViewWriter.app(navigator: PageNavigator) {
     }
     val actionItems: ReactiveContext.() -> List<Nav.Item> = {
         listOf(
-            Nav.Link(title = "Search", icon = Icon.search, count = 0, to = { DocSearchPage }),
+            Nav.Link(title = "Search", icon = Icon.search, count = 0, to = { DocSearchPage() }),
             // The escape hatch: content the other four kinds cannot express. Note that it reads
             // navVariant() directly, so it updates on its own rather than waiting for the nav's
             // item list to be rebuilt.

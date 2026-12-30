@@ -23,7 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Routable("ultra-basic")
-object UltraBasicPage : Page {
+class UltraBasicPage : Page {
     val count = Signal(0)
 
     override fun ElementWriter.CanAddTheme.render(): Unit = run {
@@ -83,7 +83,7 @@ object CounterPage : Page {
 }
 
 @Routable("leak-checker")
-object LeakCheckerPage : Page {
+class LeakCheckerPage : Page {
     val stringProp = Signal("X")
     val doubleProp = Signal<Double?>(0.0)
     val makers = listOf<Pair<String, ViewWriter.() -> Unit>>(

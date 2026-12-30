@@ -15,7 +15,7 @@ import com.lightningkite.reactive.lensing.*
 import com.lightningkite.readable.*
 
 @Routable("recycler2-test")
-object Recycler2TestPage : Page {
+class Recycler2TestPage : Page {
     override val title: Reactive<String>
         get() = super.title
 

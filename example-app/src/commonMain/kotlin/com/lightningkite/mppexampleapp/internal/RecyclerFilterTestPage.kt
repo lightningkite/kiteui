@@ -18,7 +18,7 @@ import com.lightningkite.reactive.core.remember
 import com.lightningkite.reactive.core.Signal
 
 @Routable("recycler-filter-test")
-object RecyclerFilterTestPage : Page {
+class RecyclerFilterTestPage : Page {
     val searchText = Signal("")
 
     override fun ElementWriter.CanAddTheme.render(): Unit {

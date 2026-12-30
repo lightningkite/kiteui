@@ -12,7 +12,7 @@ import com.lightningkite.reactive.core.Signal
  * Each clickable element reports its identity when clicked.
  */
 @Routable("click-test")
-object ClickTestPage : Page {
+class ClickTestPage : Page {
 
     override val title get() = com.lightningkite.reactive.core.Constant("Click Test")
 

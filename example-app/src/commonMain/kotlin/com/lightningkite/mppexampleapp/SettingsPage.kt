@@ -21,7 +21,7 @@ class SettingsPage: Page {
                         NavVariant.entries.map { variant ->
                             radioToggleButton {
                                 centered.text(variant.display)
-                                checked bind navVariant.equalTo(variant)
+                                checked bind context.navVariant.equalTo(variant)
                             }
                         }
                     }

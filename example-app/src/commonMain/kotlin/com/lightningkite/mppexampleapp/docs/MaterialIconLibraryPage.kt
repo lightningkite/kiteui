@@ -23,13 +23,13 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-@Routable("docs/material-icons")
-object MaterialIconLibraryPage : Page {
-    override val title: Reactive<String> = Constant("Material Icons")
+// Pinned so the file listing and the served SVGs stay in lockstep; bump when refreshing.
+private const val PACKAGE_VERSION = "0.44.6"
+private const val PKG = "@material-symbols/svg-400"
 
-    // Pinned so the file listing and the served SVGs stay in lockstep; bump when refreshing.
-    private const val PACKAGE_VERSION = "0.44.6"
-    private const val PKG = "@material-symbols/svg-400"
+@Routable("docs/material-icons")
+class MaterialIconLibraryPage : Page {
+    override val title: Reactive<String> = Constant("Material Icons")
 
     enum class IconStyle(val folder: String, val suffix: String, val label: String) {
         Outlined("outlined", "", "Outlined"),

@@ -386,15 +386,14 @@ object ShorthandBuilderPage : Page {
 
     // ---- Page render ----
 
-    private val shorthand = Signal(
-        "c1(KiteUI Shorthand)cs(every feature in one screen) z chioo " +
-            "z2(Sign up) hFf(Email)Fn(Age)e(2)Fa(Tell us about yourself...) " +
-            "z2(Preferences) khxt(Subscribe)wt(Dark mode)rt(Plan A)e(2)Ib(Save) " +
-            "z2(Gallery) chW(4)iW(6)iW(8)i " +
-            "z ckmv1(Built with)3(KiteUI)"
-    )
-
     override fun ElementWriter.CanAddTheme.render(): Unit = run {
+        val shorthand = Signal(
+            "c1(KiteUI Shorthand)cs(every feature in one screen) z chioo " +
+                "z2(Sign up) hFf(Email)Fn(Age)e(2)Fa(Tell us about yourself...) " +
+                "z2(Preferences) khxt(Subscribe)wt(Dark mode)rt(Plan A)e(2)Ib(Save) " +
+                "z2(Gallery) chW(4)iW(6)iW(8)i " +
+                "z ckmv1(Built with)3(KiteUI)"
+        )
         val parsed: Reactive<ParseResult> = remember { parse(shorthand()) }
         val generated: Reactive<String> = remember { generateCode(parsed().roots) }
 

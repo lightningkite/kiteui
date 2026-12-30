@@ -16,7 +16,7 @@ import com.lightningkite.reactive.lensing.*
 import com.lightningkite.readable.*
 
 @Routable("audio")
-object AudioPage : Page {
+class AudioPage : Page {
 
     val backgroundSoundPlaying = PersistentProperty("backgroundNoisePlaying", false)
 

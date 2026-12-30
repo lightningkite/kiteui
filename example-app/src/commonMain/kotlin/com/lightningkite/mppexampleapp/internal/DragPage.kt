@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 
 
 @Routable("drag")
-object DragPage : Page {
+class DragPage : Page {
 
     val numbers = Signal(List(9) { it + 1 })
 

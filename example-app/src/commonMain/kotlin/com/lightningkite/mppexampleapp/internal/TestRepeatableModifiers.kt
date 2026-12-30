@@ -13,7 +13,7 @@ import com.lightningkite.reactive.context.reactive
 import com.lightningkite.reactive.core.Signal
 
 @Routable("/internal/test/repeat-modifiers")
-object TestRepeatableModifiers : Page {
+class TestRepeatableModifiers : Page {
     val bool = Signal(true)
 
     private fun ElementWriter.repeat(
