@@ -34,7 +34,8 @@ public actual fun SwapView.nativeSwap(
         previousLast = null
         if (shown) {
             afterTimeout(transitionTime.inWholeMilliseconds) {
-                shown = false
+                // Another view may have been swapped in during the transition.
+                if (previousLast == null) shown = false
             }
         }
     }

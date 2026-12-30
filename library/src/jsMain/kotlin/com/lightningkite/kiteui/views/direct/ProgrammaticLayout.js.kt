@@ -6,6 +6,7 @@ import com.lightningkite.kiteui.InternalKiteUi
 import com.lightningkite.kiteui.Log
 import com.lightningkite.kiteui.OverrideOnly
 import com.lightningkite.kiteui.models.*
+import com.lightningkite.kiteui.queueMicrotaskOrTimeout
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.reactive.context.*
 import kotlin.math.roundToInt
@@ -247,9 +248,9 @@ public actual class ProgrammaticLayout actual constructor(context: ElementContex
             currentSize = s
             delegate.layout(this, inProgress, s)
 
-            window.setTimeout({
-                timeoutSet = false
-            }, 1)
+            // Runs right after the mutation observers have reported this pass's own changes, which must not start another.
+            // Clearing it any later would drop requests made meanwhile, such as by a list whose data just arrived.
+            queueMicrotaskOrTimeout { timeoutSet = false }
         }, 1)
         timeoutSet = true
     }

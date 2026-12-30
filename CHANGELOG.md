@@ -155,6 +155,12 @@
 - **`splitPanes`: two panes split by weight, with a `splitHandle` between them.** Also experimental. It takes the
   first pane's share as a `MutableReactiveValue<Double>` (a `PersistentProperty` keeps it between visits) and a
   range to keep it in, and turns drags into changes of that share.
+- **On the web, translucent gradient backgrounds no longer sit on a solid tint.** The gradient's average color was
+  drawn beneath it, so a fade to transparent never fully cleared.
+- **On the web, a view swapped in while a `SwapView` was fading out to nothing stays visible.** The end of the fade
+  used to hide it, leaving a blank area.
+- **On the web, a `recyclerView` whose data arrives just after it was laid out no longer stays blank.** For a moment after
+  each pass, `ProgrammaticLayout` dropped requests for another one.
 
 ### Navigation
 

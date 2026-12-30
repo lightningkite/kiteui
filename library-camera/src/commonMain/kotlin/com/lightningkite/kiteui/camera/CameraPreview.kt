@@ -1,8 +1,6 @@
 // by Claude
 package com.lightningkite.kiteui.camera
 
-import com.lightningkite.kiteui.ExperimentalKiteUi
-import com.lightningkite.kiteui.Untested
 import com.lightningkite.kiteui.models.ImageLocal
 import com.lightningkite.kiteui.views.ElementContext
 import com.lightningkite.kiteui.views.ElementWriter
@@ -60,8 +58,6 @@ data class BarcodeResult(
  * }
  * ```
  */
-@ExperimentalKiteUi
-@Untested
 expect class CameraPreview(context: ElementContext) : NativeElement {
     /**
      * Captures a photo from the camera.
@@ -87,8 +83,6 @@ expect class CameraPreview(context: ElementContext) : NativeElement {
  * Creates a camera preview view for scanning barcodes and capturing photos.
  */
 @OptIn(ExperimentalContracts::class)
-@ExperimentalKiteUi
-@Untested
 inline fun ElementWriter.cameraPreview(setup: CameraPreview.() -> Unit = {}): CameraPreview {
     contract { callsInPlace(setup, InvocationKind.EXACTLY_ONCE) }
     return write(CameraPreview(context), setup)

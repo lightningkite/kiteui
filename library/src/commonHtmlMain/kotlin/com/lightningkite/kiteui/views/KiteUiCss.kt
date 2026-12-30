@@ -1208,7 +1208,9 @@ public class KiteUiCss(
                 }
 
                 is LinearGradient -> {
-                    addToCss(backSel, "background-color", it.closestColor().toWeb())
+                    // Shows through translucent stops, so only when there are none.
+                    val fallback = if (it.stops.all { stop -> stop.color.alpha == 1f }) it.closestColor() else Color.transparent
+                    addToCss(backSel, "background-color", fallback.toWeb())
                     addToCss(
                         backSel, "background-image", "linear-gradient(${it.angle.plus(Angle.quarterTurn).turns}turn, ${
                             joinGradientStops(it.stops)
@@ -1218,7 +1220,8 @@ public class KiteUiCss(
                 }
 
                 is RadialGradient -> {
-                    addToCss(backSel, "background-color", it.closestColor().toWeb())
+                    val fallback = if (it.stops.all { stop -> stop.color.alpha == 1f }) it.closestColor() else Color.transparent
+                    addToCss(backSel, "background-color", fallback.toWeb())
                     addToCss(
                         backSel, "background-image", "radial-gradient(circle at center, ${
                             joinGradientStops(it.stops)
