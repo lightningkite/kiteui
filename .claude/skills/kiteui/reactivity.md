@@ -54,7 +54,7 @@ swapping(current = { signedIn() }) { s -> if (s) text("Hi") else button { text("
 - `query.debounce(400.milliseconds)` inside a view (the `Long` overload is deprecated).  Also `tailThrottle`, `fullThrottle`.
 - `reactive { sideEffect(tab()) }`: reruns on change.  For side effects, not for building views.
 - `load { }`: like `launch` but shows the view's loading state.
-- `PersistentProperty("key", default)` (`com.lightningkite.kiteui.reactive`): Signal saved to platform storage **as JSON** (a `String` is stored as `"\"value\""`; inject the JSON form from test harnesses).  Keep it top-level.
+- `PersistentProperty("key", default)` (`com.lightningkite.kiteui.reactive`): Signal saved to platform storage **as JSON** (a `String` is stored as `"\"value\""`; inject the JSON form from test harnesses).  Keep it top-level, or in the `ElementContext` if the app renders on a server (`docs/platform-notes.md`).
 - `AppState.windowInfo / inForeground / softInputOpen / systemLanguages` (`com.lightningkite.kiteui.reactive`).
 - `withLoadTracking().col { }` + `shownWhen { section.context.loadTracker.loading() }.activityIndicator()` for one indicator over a region.
 

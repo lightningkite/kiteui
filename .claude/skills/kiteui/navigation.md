@@ -18,7 +18,7 @@ class UserPage(val userId: String) : Page {        // any serializable type: Int
 ```
 
 - `render` receiver is `ElementWriter.CanAddTheme` (not `ViewWriter`).
-- `object` pages keep their properties across visits; signals created inside `render()` reset each visit.
+- `object` pages keep their properties across visits, and fail server rendering if those are signals: use a `class`.  Signals created inside `render()` reset each visit.
 - `@FallbackRoute` marks the not-found page.  `@QueryParameter("q") val query` uses `?q=`; with no argument the key is the property name.
 - Routes are generated (`AutoRoutes`) by scanning source: string literals only; duplicate paths silently pick one.  `grep -r '@Routable("path")'` before adding.
 

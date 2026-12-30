@@ -76,7 +76,7 @@ Each `{name}` must match a constructor parameter of the same name.  Any serializ
 
 ```kotlin
 @Routable("search")
-object SearchPage : Page {
+class SearchPage : Page {
     @QueryParameter val query = Signal("")
     @QueryParameter val page = Signal(1)
 
@@ -89,7 +89,7 @@ object SearchPage : Page {
 }
 ```
 
-A `@QueryParameter` property is a `Signal` on the page.  It is read from the URL when the page is parsed and written back to the URL whenever it changes, so `/search?query=kite&page=2` is shareable.
+A `@QueryParameter` property is a `Signal` on the page.  It is read from the URL when the page is parsed and written back to the URL whenever it changes, so `/search?query=kite&page=2` is shareable.  Make a page with signals of its own a `class`, not an `object`: visitors would share an `object`'s when the page [renders on a server](platform-notes.md#render-on-the-server).
 
 ### Links
 
@@ -130,7 +130,7 @@ fun ViewWriter.app(navigator: PageNavigator) {
             menuItems = {
                 listOf(
                     Nav.Link(title = "Home", icon = Icon.home) { HomePage },
-                    Nav.Link(title = "Search", icon = Icon.search) { SearchPage },
+                    Nav.Link(title = "Search", icon = Icon.search) { SearchPage() },
                     Nav.Group(title = "Admin", icon = Icon.settings, children = listOf(
                         Nav.Link(title = "Settings", icon = Icon.settings) { SettingsPage },
                     )),
@@ -160,7 +160,7 @@ These are `@ExperimentalKiteUi` and `@EvolvingAppearance`: their API is stable, 
 
 ```kotlin
 @Routable("editor")
-object EditorPage : Page, CanBlockBack {
+class EditorPage : Page, CanBlockBack {
     val draft = Signal("")
     override fun onNavigateAwayAttempt(): Boolean = draft.value.isEmpty()
     /* ... */
@@ -183,7 +183,7 @@ On the web every route is a URL already.  On iOS, KiteUI's app delegate passes a
 
 ## Gotchas
 
-- **`render()` runs each time the page is shown, but an `object` page keeps its properties.**  Signals declared inside `render()` start fresh every visit; signals declared on the page object (including `@QueryParameter`s) survive navigating away and back.  Use a `class` page when every visit should start clean.
+- **`render()` runs each time the page is shown, but an `object` page keeps its properties.**  Signals declared inside `render()` start fresh every visit; signals declared on the page object (including `@QueryParameter`s) survive navigating away and back.  Use a `class` page when every visit should start clean, and when a page with signals of its own [renders on a server](platform-notes.md#render-on-the-server).
 - **Two pages with the same `@Routable` path** compile, and one silently wins.  Search for the path before adding a page.
 - **Routes are generated at build time** by scanning source text.  Use a string literal in `@Routable`, not a constant.
 - **`@QueryParameter("q")` renames the URL key**: `@QueryParameter("q") val query = Signal("")` reads and writes `?q=`.  Without an argument the key is the property name.

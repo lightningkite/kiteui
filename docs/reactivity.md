@@ -169,7 +169,7 @@ val darkMode = PersistentProperty("darkMode", false)
 switch { checked bind darkMode }
 ```
 
-`PersistentProperty` (`com.lightningkite.kiteui.reactive`) is a `Signal` saved to platform storage (`localStorage`, `SharedPreferences`, `NSUserDefaults`) under its key, as JSON.  Keep it in a top-level `val` so there is one per key.
+`PersistentProperty` (`com.lightningkite.kiteui.reactive`) is a `Signal` saved to platform storage (`localStorage`, `SharedPreferences`, `NSUserDefaults`) under its key, as JSON.  Keep one per key: in a top-level `val`, or in the `ElementContext` if the app [renders on a server](platform-notes.md#render-on-the-server).
 
 ### React to the app and window
 

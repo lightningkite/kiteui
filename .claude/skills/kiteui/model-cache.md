@@ -13,6 +13,8 @@ class UserSession(val api: Api, val userId: Uuid) : CachedApi(api)
 val currentSession: Reactive<UserSession?> = rememberSuspending { /* build from token */ }
 ```
 
+If the app renders on a server, keep the session in the `ElementContext` instead (`docs/platform-notes.md`): visitors would share a top-level one.
+
 ## Read
 
 ```kotlin

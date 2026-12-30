@@ -47,7 +47,7 @@ open class CachedApi(val uncached: Api) {
 }
 ```
 
-Keep the current session in a `Reactive<UserSession?>` so pages re-read their data when the user signs in or out.
+Keep the current session in a `Reactive<UserSession?>` so pages re-read their data when the user signs in or out.  If the app renders on a server, keep it [in the `ElementContext`](platform-notes.md#render-on-the-server), not in a top-level `val`: visitors would share that one.
 
 ### Read one item
 
